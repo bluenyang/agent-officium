@@ -41,12 +41,12 @@ func realMain(args []string, stderr io.Writer) int {
 	case len(args) == 0:
 	case len(args) == 1 && args[0] == "healthcheck":
 		if err := healthcheck(context.Background(), cfg.ListenAddr); err != nil {
-			fmt.Fprintf(stderr, "healthcheck failed: %v\n", err)
+			_, _ = fmt.Fprintf(stderr, "healthcheck failed: %v\n", err)
 			return 1
 		}
 		return 0
 	default:
-		fmt.Fprintf(stderr, "usage: server [healthcheck]\n")
+		_, _ = fmt.Fprintln(stderr, "usage: server [healthcheck]")
 		return 2
 	}
 

@@ -239,7 +239,7 @@ func TestServeGracefulShutdown(t *testing.T) {
 			slowResp <- "error: " + err.Error()
 			return
 		}
-		defer resp.Body.Close()
+		defer func() { _ = resp.Body.Close() }()
 		b, _ := io.ReadAll(resp.Body)
 		slowResp <- string(b)
 	}()
@@ -290,7 +290,7 @@ func waitReady(t *testing.T, base string) {
 	for {
 		resp, err := testClient.Get(base + "/readyz")
 		if err == nil {
-			resp.Body.Close()
+			_ = resp.Body.Close()
 			if resp.StatusCode == 200 {
 				return
 			}
@@ -307,7 +307,7 @@ func TestRunFailsWhenPortInUse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer ln.Close()
+	defer func() { _ = ln.Close() }()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
@@ -324,7 +324,9 @@ func TestRunServesAndStops(t *testing.T) {
 		t.Fatal(err)
 	}
 	addr := probe.Addr().String()
-	probe.Close()
+	if err := probe.Close(); err != nil {
+		t.Fatal(err)
+	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
