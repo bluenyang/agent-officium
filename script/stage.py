@@ -44,12 +44,15 @@ def systemctl(*args):
     ).strip()
 
 
+def render_unit():
+    template = Path(__file__).with_name("stage.service.in").read_text()
+    return template.replace("@CURRENT@", str(CURRENT).replace("%", "%%"))
+
+
 def install_service():
     home = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
     unit = home / "systemd/user" / SERVICE
-    template = Path(__file__).with_name("stage.service.in").read_text()
-    path = str(CURRENT).replace("%", "%%")
-    content = template.replace("@CURRENT@", path)
+    content = render_unit()
     unit.parent.mkdir(parents=True, exist_ok=True)
     if unit.exists():
         if unit.read_text() != content:
@@ -62,6 +65,8 @@ def install_service():
 
 def check_binding(address, previous):
     with socket.socket() as listener:
+        # Ignore TIME_WAIT left by a stopped release. Active listeners still conflict.
+        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             listener.bind(address)
         except OSError as error:
@@ -120,6 +125,18 @@ def activate(release):
     wait_ready(read_address(release / "stage.env"), release.parent.name)
 
 
+def persist():
+    """Start at boot. A failure here leaves the verified release running."""
+    systemctl("enable")
+    linger = subprocess.run(
+        ["loginctl", "show-user", str(os.getuid()), "--property=Linger", "--value"],
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    if linger != "yes":
+        print("Lingering is off, staging stops when you log out", file=sys.stderr)
+
+
 def deploy(binary):
     previous = CURRENT.resolve(strict=True) if CURRENT.is_symlink() else None
     candidate = Path(tempfile.mkdtemp(prefix="release.", dir=binary.parents[2]))
@@ -133,7 +150,6 @@ def deploy(binary):
         install_service()
         try:
             activate(candidate)
-            systemctl("enable")
         except (Exception, KeyboardInterrupt):
             if previous is not None:
                 print("Restoring previous release", file=sys.stderr)
@@ -146,6 +162,7 @@ def deploy(binary):
         if CURRENT.resolve() != candidate.resolve():
             shutil.rmtree(candidate)
     print(f"Serving {candidate.parent.name} on http://{address[0]}:{address[1]}")
+    persist()
 
 
 if __name__ == "__main__":
