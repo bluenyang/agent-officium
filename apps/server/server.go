@@ -71,10 +71,13 @@ func (a *App) Handler() http.Handler {
 	api.Get("/version", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, a.build)
 	})
-	api.NotFound(func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
-	})
-	api.MethodNotAllowed(func(w http.ResponseWriter, _ *http.Request) {
+	api.NotFound(writeAPINotFound)
+	api.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) {
+		// A custom chi handler does not receive the allowed methods, so
+		// rebuild the Allow header by matching the route for each method.
+		if allow := allowedMethods(api, r); len(allow) > 0 {
+			w.Header().Set("Allow", strings.Join(allow, ", "))
+		}
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method_not_allowed"})
 	})
 	r.Mount("/api", api)
@@ -91,9 +94,41 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
+func writeAPINotFound(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
+}
+
+// probeMethods are the methods checked when building an Allow header.
+var probeMethods = []string{
+	http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut,
+	http.MethodPatch, http.MethodDelete, http.MethodOptions,
+}
+
+// allowedMethods lists the methods router accepts for the request's route path.
+func allowedMethods(router *chi.Mux, r *http.Request) []string {
+	routePath := r.URL.Path
+	if rctx := chi.RouteContext(r.Context()); rctx != nil && rctx.RoutePath != "" {
+		routePath = rctx.RoutePath
+	}
+	var allow []string
+	for _, m := range probeMethods {
+		if router.Match(chi.NewRouteContext(), m, routePath) {
+			allow = append(allow, m)
+		}
+	}
+	return allow
+}
+
 // serveWeb serves embedded web assets. Extensionless paths fall back to
-// index.html for client-side routing; missing files with an extension return 404.
+// index.html for client-side routing, except inside an existing asset
+// directory; other missing files return 404.
 func (a *App) serveWeb(w http.ResponseWriter, r *http.Request) {
+	// chi routes on the escaped path, so /ap%69/x bypasses the /api mount.
+	// Check the decoded path so API paths never reach the web fallback.
+	if clean := path.Clean("/" + r.URL.Path); clean == "/api" || strings.HasPrefix(clean, "/api/") {
+		writeAPINotFound(w, r)
+		return
+	}
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
 		http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
@@ -110,7 +145,7 @@ func (a *App) serveWeb(w http.ResponseWriter, r *http.Request) {
 	}
 	info, err := fs.Stat(a.web, name)
 	if err != nil || info.IsDir() {
-		if path.Ext(name) != "" {
+		if path.Ext(name) != "" || inAssetDir(a.web, name) {
 			http.NotFound(w, r)
 			return
 		}
@@ -124,6 +159,17 @@ func (a *App) serveWeb(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-cache")
 	}
 	http.ServeFileFS(w, r, a.web, name)
+}
+
+// inAssetDir reports whether name lies below a top-level directory of web,
+// such as assets/missing. Those paths are asset requests, not client routes.
+func inAssetDir(web fs.FS, name string) bool {
+	first, _, nested := strings.Cut(name, "/")
+	if !nested {
+		return false
+	}
+	info, err := fs.Stat(web, first)
+	return err == nil && info.IsDir()
 }
 
 // restrictPeers rejects requests whose TCP peer address is outside the

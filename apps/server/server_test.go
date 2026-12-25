@@ -101,9 +101,34 @@ func TestUnknownAPIReturns404(t *testing.T) {
 
 func TestMethodNotAllowed(t *testing.T) {
 	h := newTestApp(nil, nil).Handler()
-	for _, p := range []string{"/healthz", "/readyz", "/api/version", "/"} {
-		if rec := do(t, h, http.MethodPost, p, nil); rec.Code != http.StatusMethodNotAllowed {
+	want := map[string]string{"/healthz": "GET", "/readyz": "GET", "/api/version": "GET", "/": "GET, HEAD"}
+	for p, allow := range want {
+		rec := do(t, h, http.MethodPost, p, nil)
+		if rec.Code != http.StatusMethodNotAllowed {
 			t.Errorf("POST %s = %d, want 405", p, rec.Code)
+		}
+		if got := strings.Join(rec.Header().Values("Allow"), ", "); got != allow {
+			t.Errorf("POST %s Allow = %q, want %q", p, got, allow)
+		}
+	}
+	assertJSON(t, do(t, h, http.MethodPost, "/api/version", nil), 405, map[string]string{"error": "method_not_allowed"})
+}
+
+func TestEscapedAPIPathsReturnJSON404(t *testing.T) {
+	web := fstest.MapFS{"index.html": {Data: []byte("<!doctype html><title>Agent Officium</title>")}}
+	for name, h := range map[string]http.Handler{
+		"no web": newTestApp(nil, nil).Handler(),
+		"web":    newTestApp(nil, &web).Handler(),
+	} {
+		for _, p := range []string{"/ap%69/missing", "/%61pi/settings", "/ap%69", "/api%2Fmissing", "/x/../ap%69/y"} {
+			for _, m := range []string{http.MethodGet, http.MethodPost} {
+				rec := do(t, h, m, p, nil)
+				if rec.Code != http.StatusNotFound || strings.Contains(rec.Body.String(), "Agent Officium") {
+					t.Errorf("%s: %s %s = %d %q, want JSON 404", name, m, p, rec.Code, rec.Body.String())
+					continue
+				}
+				assertJSON(t, rec, 404, map[string]string{"error": "not_found"})
+			}
 		}
 	}
 }
@@ -140,14 +165,14 @@ func TestWebWithEmbeddedAssets(t *testing.T) {
 		t.Errorf("GET /assets/app.js = %d %q", rec.Code, rec.Body.String())
 	}
 
-	for _, p := range []string{"/assets/missing.js", "/favicon.ico", "/../../etc/passwd.txt"} {
+	for _, p := range []string{"/assets/missing.js", "/assets/missing", "/assets/a/b", "/favicon.ico", "/../../etc/passwd.txt"} {
 		if rec := do(t, h, http.MethodGet, p, nil); rec.Code != http.StatusNotFound {
 			t.Errorf("GET %s = %d, want 404", p, rec.Code)
 		}
 	}
 
 	// Extensionless paths fall back to the app entry for client-side routing.
-	for _, p := range []string{"/settings", "/assets"} {
+	for _, p := range []string{"/settings", "/settings/profile", "/assets"} {
 		rec := do(t, h, http.MethodGet, p, nil)
 		if rec.Code != 200 || !strings.Contains(rec.Body.String(), "Agent Officium") {
 			t.Errorf("GET %s = %d %q, want index", p, rec.Code, rec.Body.String())
