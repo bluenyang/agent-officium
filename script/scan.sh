@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 zero=0000000000000000000000000000000000000000
 
+# An empty base scans the full history of head.
 scan() {
   local base=$1 head=$2
   [[ $head != "$zero" ]] || return 0
@@ -27,13 +28,15 @@ for line in sys.stdin:
 '
 }
 
-if [[ $# == 2 ]]; then
+if [[ $# == 2 && $1 == --all ]]; then
+  scan "" "$2"
+elif [[ $# == 2 ]]; then
   scan "$1" "$2"
 elif [[ $# == 0 ]]; then
   while read -r local_ref local_sha remote_ref remote_sha; do
     scan "$remote_sha" "$local_sha" </dev/null
   done
 else
-  echo "Usage: script/scan.sh [BASE_SHA HEAD_SHA]" >&2
+  echo "Usage: script/scan.sh [BASE_SHA HEAD_SHA | --all HEAD_SHA]" >&2
   exit 2
 fi
