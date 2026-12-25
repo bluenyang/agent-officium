@@ -1,0 +1,59 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_type:
+        description: Version increment
+        type: choice
+        options: [major, minor, patch, rc]
+        default: patch
+        required: true
+      version:
+        description: Optional X.Y.Z or vX.Y.Z override
+        type: string
+      version_suffix:
+        description: Optional prerelease identifier such as rc.1
+        type: string
+      dry_run:
+        description: Check and build without publishing
+        type: boolean
+        default: true
+        required: true
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/master'
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "26.14.0"
+          package-manager-cache: false
+      - name: Build and optionally publish
+        env:
+          RELEASE_TYPE: ${{ inputs.release_type }}
+          VERSION: ${{ inputs.version }}
+          VERSION_SUFFIX: ${{ inputs.version_suffix }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          GH_TOKEN: ${{ !inputs.dry_run && github.token || '' }}
+        run: node script/release.mjs

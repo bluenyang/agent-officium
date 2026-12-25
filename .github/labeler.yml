@@ -1,0 +1,22 @@
+web:
+  - changed-files:
+      - any-glob-to-any-file:
+          ["apps/web/**", "pnpm-lock.yaml", "pnpm-workspace.yaml", "package.json"]
+server:
+  - changed-files:
+      - any-glob-to-any-file: "apps/server/**"
+adapter:
+  - changed-files:
+      - any-glob-to-any-file: "packages/adapter/**"
+docs:
+  - changed-files:
+      - any-glob-to-any-file: ["docs/**", ".agents/**", "*.md", "LICENSE"]
+ci:
+  - changed-files:
+      - any-glob-to-any-file: [".github/**", "script/**", "lefthook.yml", "CODEOWNERS"]
+docker:
+  - changed-files:
+      - any-glob-to-any-file: ["docker/**", ".dockerignore"]
+tests:
+  - changed-files:
+      - any-glob-to-any-file: ["test/**", "**/*_test.go", "**/*.{spec,test}.{ts,js,mjs}"]
