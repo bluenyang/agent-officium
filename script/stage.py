@@ -132,8 +132,10 @@ def persist():
         ["loginctl", "show-user", str(os.getuid()), "--property=Linger", "--value"],
         capture_output=True,
         text=True,
-    ).stdout.strip()
-    if linger != "yes":
+    )
+    if linger.returncode != 0:
+        print("Could not check whether staging persists after logout", file=sys.stderr)
+    elif linger.stdout.strip() != "yes":
         print("Lingering is off, staging stops when you log out", file=sys.stderr)
 
 
