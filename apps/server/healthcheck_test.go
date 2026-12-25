@@ -67,7 +67,9 @@ func TestHealthcheckConnectionRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	addr := ln.Addr().String()
-	ln.Close()
+	if err := ln.Close(); err != nil {
+		t.Fatal(err)
+	}
 	if err := healthcheck(context.Background(), addr); err == nil {
 		t.Error("healthcheck succeeded with nothing listening")
 	}
