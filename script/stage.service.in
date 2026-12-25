@@ -3,7 +3,7 @@ Description=Agent Officium staging
 
 [Service]
 Type=exec
-EnvironmentFile="@CURRENT@/stage.env"
+EnvironmentFile=@CURRENT@/stage.env
 ExecStart="@CURRENT@/officium"
 Restart=on-failure
 RestartSec=2s
