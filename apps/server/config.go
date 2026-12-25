@@ -83,6 +83,11 @@ func parseAllowedCIDR(raw string) ([]netip.Prefix, error) {
 			if err != nil {
 				return nil, fmt.Errorf("%q: %w", part, err)
 			}
+			if addr.Zone() != "" {
+				// Peer matching strips zones, so a zoned entry would silently
+				// allow the address on every interface.
+				return nil, fmt.Errorf("%q: IPv6 zone identifiers are not supported", part)
+			}
 			p = netip.PrefixFrom(addr, addr.BitLen())
 		}
 		if p.Addr().Is4In6() {
