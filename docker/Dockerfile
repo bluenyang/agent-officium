@@ -1,6 +1,6 @@
 FROM node:26.14.0-bookworm-slim AS node
 
-FROM golang:1.27.4-bookworm AS build
+FROM golang:1.27.5-bookworm AS build
 COPY --from=node /usr/local/ /usr/local/
 ENV CI=true CGO_ENABLED=0
 WORKDIR /src
