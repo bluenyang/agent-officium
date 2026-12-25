@@ -290,6 +290,18 @@ func TestServeGracefulShutdown(t *testing.T) {
 		t.Fatalf("GET /readyz during drain delay = %d, want 503", resp.StatusCode)
 	}
 
+	// Hold the request until Shutdown closes the listener, so that it drains.
+	for {
+		conn, err := net.DialTimeout("tcp", ln.Addr().String(), time.Second)
+		if err != nil {
+			break
+		}
+		_ = conn.Close()
+		if time.Now().After(deadline) {
+			t.Fatal("listener still open after the drain delay")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
 	select {
 	case err := <-serveErr:
 		t.Fatalf("Serve returned before in-flight request finished: %v", err)
