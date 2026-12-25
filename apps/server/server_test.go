@@ -236,6 +236,7 @@ func TestRequestLogOmitsQuery(t *testing.T) {
 
 func TestServeGracefulShutdown(t *testing.T) {
 	app := NewApp(testLogger(nil), BuildInfo{}, nil, nil)
+	app.readyDrainDelay = 300 * time.Millisecond
 	started := make(chan struct{})
 	release := make(chan struct{})
 	mux := http.NewServeMux()
@@ -278,8 +279,16 @@ func TestServeGracefulShutdown(t *testing.T) {
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	// While draining, the readiness handler reports not ready.
-	assertJSON(t, do(t, app.Handler(), http.MethodGet, "/readyz", nil), 503, map[string]string{"status": "not_ready"})
+	// During the drain delay the listener still accepts connections, so an
+	// external checker observes 503 before the server stops.
+	resp, err := testClient.Get(base + "/readyz")
+	if err != nil {
+		t.Fatalf("GET /readyz during drain delay: %v", err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusServiceUnavailable {
+		t.Fatalf("GET /readyz during drain delay = %d, want 503", resp.StatusCode)
+	}
 
 	select {
 	case err := <-serveErr:
@@ -298,6 +307,63 @@ func TestServeGracefulShutdown(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("Serve did not return")
+	}
+}
+
+func TestServeReadyDrainInterval(t *testing.T) {
+	const delay = 300 * time.Millisecond
+	app := NewApp(testLogger(nil), BuildInfo{}, nil, nil)
+	app.readyDrainDelay = delay
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := "http://" + ln.Addr().String()
+	ctx, cancel := context.WithCancel(context.Background())
+	serveErr := make(chan error, 1)
+	go func() { serveErr <- app.Serve(ctx, ln, app.Handler()) }()
+	waitReady(t, base)
+
+	cancelled := time.Now()
+	cancel()
+
+	// Poll over the network: 503 must be observable before the listener closes.
+	saw503 := false
+	for time.Since(cancelled) < 5*time.Second {
+		resp, err := testClient.Get(base + "/readyz")
+		if err != nil {
+			break // listener closed
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode == http.StatusServiceUnavailable {
+			saw503 = true
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if !saw503 {
+		t.Fatal("never observed 503 from /readyz before shutdown")
+	}
+
+	select {
+	case err := <-serveErr:
+		if err != nil {
+			t.Errorf("Serve = %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Serve did not return")
+	}
+	if elapsed := time.Since(cancelled); elapsed < delay {
+		t.Errorf("Serve returned after %v, before the %v drain delay", elapsed, delay)
+	}
+}
+
+func TestReadyDrainDelayFitsShutdownBudget(t *testing.T) {
+	if defaultReadyDrainDelay <= 0 || defaultReadyDrainDelay > shutdownTimeout/2 {
+		t.Fatalf("defaultReadyDrainDelay = %v, want within (0, %v]", defaultReadyDrainDelay, shutdownTimeout/2)
+	}
+	if got := NewApp(testLogger(nil), BuildInfo{}, nil, nil).readyDrainDelay; got != defaultReadyDrainDelay {
+		t.Errorf("NewApp readyDrainDelay = %v, want %v", got, defaultReadyDrainDelay)
 	}
 }
 
