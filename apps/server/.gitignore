@@ -1,0 +1,2 @@
+# Built web assets copied in by script/build.sh for `-tags embedweb`.
+/dist/
