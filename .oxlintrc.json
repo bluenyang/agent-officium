@@ -1,0 +1,10 @@
+{
+  "plugins": ["typescript", "vue", "oxc", "unicorn"],
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/node_modules/**",
+    "apps/web/*.d.ts",
+    ".loctx/**",
+    ".codex*/**"
+  ]
+}
