@@ -52,3 +52,26 @@ it("recovers from a network failure on retry", async () => {
   expect(page.text()).toContain("local");
   expect(page.find("button").exists()).toBe(false);
 });
+
+it("keeps the retry button focused when a retry fails", async () => {
+  let failRetry = (_: Error) => {};
+  const fetch = vi
+    .fn()
+    .mockRejectedValueOnce(new TypeError("Offline"))
+    .mockReturnValueOnce(new Promise((_, reject) => (failRetry = reject)));
+  vi.stubGlobal("fetch", fetch);
+  const page = mount(App, { attachTo: document.body });
+  await flushPromises();
+  const button = page.get("button");
+  button.element.focus();
+  await button.trigger("click");
+  expect(page.get('[role="status"]').text()).toContain("Checking");
+  expect(button.attributes("aria-disabled")).toBe("true");
+  await button.trigger("click");
+  expect(fetch).toHaveBeenCalledTimes(2);
+
+  failRetry(new TypeError("Offline"));
+  await flushPromises();
+  expect(page.get('[role="status"]').text()).toContain("Could not load");
+  expect(document.activeElement).toBe(button.element);
+});

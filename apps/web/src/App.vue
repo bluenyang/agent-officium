@@ -8,6 +8,8 @@ type BuildState =
   | { status: "ready"; version: string; commit: string };
 
 const build = ref<BuildState>({ status: "loading" });
+// Keep the retry button mounted during a retry so that it retains keyboard focus.
+const retrying = ref(false);
 
 async function loadBuild() {
   build.value = { status: "loading" };
@@ -31,6 +33,13 @@ async function loadBuild() {
   } catch {
     build.value = { status: "error" };
   }
+}
+
+async function retry() {
+  if (retrying.value) return;
+  retrying.value = true;
+  await loadBuild();
+  retrying.value = false;
 }
 
 onMounted(loadBuild);
@@ -65,7 +74,13 @@ onMounted(loadBuild);
           </dl>
         </template>
       </div>
-      <UButton v-if="build.status === 'error'" class="retry" type="button" @click="loadBuild">
+      <UButton
+        v-if="build.status === 'error' || retrying"
+        class="retry"
+        type="button"
+        :aria-disabled="retrying"
+        @click="retry"
+      >
         Try again
       </UButton>
     </section>
