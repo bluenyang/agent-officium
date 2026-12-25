@@ -1,0 +1,12 @@
+{
+  "ignorePatterns": [
+    "pnpm-lock.yaml",
+    "apps/web/*.d.ts",
+    "**/dist/**",
+    "**/node_modules/**",
+    ".loctx/**",
+    ".codex*/**",
+    ".agents/**",
+    "**/*.md"
+  ]
+}

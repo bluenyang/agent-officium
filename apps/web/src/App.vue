@@ -1,0 +1,73 @@
+<script setup lang="ts">
+import { onMounted, ref } from "vue";
+import UButton from "@nuxt/ui/components/Button.vue";
+
+type BuildState =
+  | { status: "loading" }
+  | { status: "error" }
+  | { status: "ready"; version: string; commit: string };
+
+const build = ref<BuildState>({ status: "loading" });
+
+async function loadBuild() {
+  build.value = { status: "loading" };
+  try {
+    const response = await fetch("/api/version", { signal: AbortSignal.timeout(10000) });
+    if (!response.ok) {
+      throw new Error("Server request failed");
+    }
+
+    const { version, commit } = await response.json();
+    if (
+      typeof version !== "string" ||
+      !version.trim() ||
+      typeof commit !== "string" ||
+      !commit.trim()
+    ) {
+      throw new Error("Incomplete build information");
+    }
+
+    build.value = { status: "ready", version, commit };
+  } catch {
+    build.value = { status: "error" };
+  }
+}
+
+onMounted(loadBuild);
+</script>
+
+<template>
+  <main class="grid min-h-dvh place-items-center px-5 py-12">
+    <section class="build-sheet" aria-labelledby="product">
+      <header class="flex items-center gap-4">
+        <span class="envelope" aria-hidden="true"></span>
+        <h1 id="product">Agent Officium</h1>
+      </header>
+      <div role="status" aria-atomic="true">
+        <p v-if="build.status === 'error'" class="error">Could not load the server build.</p>
+        <template v-else>
+          <p v-if="build.status === 'loading'" class="sr-only">Checking the server build…</p>
+          <dl :aria-hidden="build.status === 'loading'">
+            <div>
+              <dt>Server version</dt>
+              <dd>
+                <code v-if="build.status === 'ready'">{{ build.version }}</code>
+                <span v-else class="placeholder"></span>
+              </dd>
+            </div>
+            <div>
+              <dt>Commit</dt>
+              <dd>
+                <code v-if="build.status === 'ready'">{{ build.commit }}</code>
+                <span v-else class="placeholder"></span>
+              </dd>
+            </div>
+          </dl>
+        </template>
+      </div>
+      <UButton v-if="build.status === 'error'" class="retry" type="button" @click="loadBuild">
+        Try again
+      </UButton>
+    </section>
+  </main>
+</template>
