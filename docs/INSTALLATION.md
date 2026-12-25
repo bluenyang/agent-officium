@@ -2,7 +2,7 @@
 
 ## Development
 
-Use a Linux amd64 or arm64 checkout with Bash, Git, curl, tar, sha256sum, util-linux, Python 3.11+, a C compiler, Node 26.14.0, pnpm 12.26.0 and Go 1.27.4. Run from the repository root.
+Use a Linux amd64 or arm64 checkout with Bash, Git, curl, tar, sha256sum, util-linux, Python 3.11+, a C compiler, Node 26.14.0, pnpm 12.26.0 and Go 1.27.5. Run from the repository root.
 
 ```sh
 bash script/bootstrap.sh

@@ -6,7 +6,7 @@ The foundation build serves a status page with the running version and Git revis
 
 ## Local development
 
-Use Linux, Git, Bash, Python 3, Node.js 26.14.0, pnpm 12.26.0 and Go 1.27.4. From the repository root run
+Use Linux, Git, Bash, Python 3, Node.js 26.14.0, pnpm 12.26.0 and Go 1.27.5. From the repository root run
 
 ```sh
 bash script/bootstrap.sh
