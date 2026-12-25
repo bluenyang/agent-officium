@@ -61,6 +61,9 @@ func TestLoadConfigErrors(t *testing.T) {
 		"bad cidr":       {"ALLOWED_CIDR": "10.0.0.0/33"},
 		"garbage cidr":   {"ALLOWED_CIDR": "not-an-ip"},
 		"only commas":    {"ALLOWED_CIDR": " , "},
+		"zoned address":  {"ALLOWED_CIDR": "fe80::1%eth0"},
+		"zoned prefix":   {"ALLOWED_CIDR": "fe80::%eth0/64"},
+		"zone in list":   {"ALLOWED_CIDR": "10.0.0.0/8,fe80::1%1"},
 	}
 	for name, env := range cases {
 		t.Run(name, func(t *testing.T) {
