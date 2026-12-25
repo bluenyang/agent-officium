@@ -1,0 +1,11 @@
+services:
+  officium:
+    image: agent-officium:dev
+    pull_policy: build
+    restart: "no"
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        VERSION: ${VERSION:-dev}
+        COMMIT: ${COMMIT:-local}
