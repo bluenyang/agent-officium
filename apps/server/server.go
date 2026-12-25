@@ -18,8 +18,14 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 )
 
-// shutdownTimeout bounds how long in-flight requests may run after a stop signal.
+// shutdownTimeout bounds the whole stop sequence after a stop signal: the
+// not-ready interval plus draining in-flight requests.
 const shutdownTimeout = 10 * time.Second
+
+// defaultReadyDrainDelay is how long the server keeps accepting requests while
+// /readyz reports 503, so health checkers observe it before the listener closes.
+// It is part of shutdownTimeout, not added to it.
+const defaultReadyDrainDelay = 2 * time.Second
 
 // BuildInfo is the version metadata reported by /api/version.
 type BuildInfo struct {
@@ -34,11 +40,14 @@ type App struct {
 	allowed []netip.Prefix
 	web     fs.FS // nil when the binary is built without embedded web assets
 	ready   atomic.Bool
+	// readyDrainDelay is the not-ready interval before Shutdown; see
+	// defaultReadyDrainDelay. It is capped below shutdownTimeout.
+	readyDrainDelay time.Duration
 }
 
 // NewApp creates an App. web may be nil.
 func NewApp(logger *slog.Logger, build BuildInfo, allowed []netip.Prefix, web fs.FS) *App {
-	return &App{logger: logger, build: build, allowed: allowed, web: web}
+	return &App{logger: logger, build: build, allowed: allowed, web: web, readyDrainDelay: defaultReadyDrainDelay}
 }
 
 // Ready reports whether the server currently accepts traffic.
@@ -218,8 +227,9 @@ func (a *App) logRequests(next http.Handler) http.Handler {
 	})
 }
 
-// Serve runs the HTTP server on ln until ctx is cancelled, then marks the app
-// not ready and waits up to shutdownTimeout for in-flight requests.
+// Serve runs the HTTP server on ln until ctx is cancelled. It then marks the
+// app not ready, keeps serving for readyDrainDelay so /readyz returns 503, and
+// drains in-flight requests. The whole sequence is bounded by shutdownTimeout.
 func (a *App) Serve(ctx context.Context, ln net.Listener, handler http.Handler) error {
 	srv := &http.Server{
 		Handler:           handler,
@@ -241,8 +251,23 @@ func (a *App) Serve(ctx context.Context, ln net.Listener, handler http.Handler) 
 	}
 
 	a.SetReady(false)
-	a.logger.Info("shutting down", slog.Duration("timeout", shutdownTimeout))
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	deadline := time.Now().Add(shutdownTimeout)
+	delay := min(max(a.readyDrainDelay, 0), shutdownTimeout/2)
+	a.logger.Info("shutting down",
+		slog.Duration("timeout", shutdownTimeout),
+		slog.Duration("ready_drain_delay", delay),
+	)
+	if delay > 0 {
+		timer := time.NewTimer(delay)
+		select {
+		case <-timer.C:
+		case err := <-errCh:
+			timer.Stop()
+			return err
+		}
+	}
+
+	shutdownCtx, cancel := context.WithDeadline(context.Background(), deadline)
 	defer cancel()
 	err := srv.Shutdown(shutdownCtx)
 	if serveErr := <-errCh; serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
