@@ -1,5 +1,6 @@
 """Exercise the staging switch in a temporary directory without a user service."""
 
+import os
 from pathlib import Path
 import shutil
 import socket
@@ -87,7 +88,11 @@ class UnitTests(unittest.TestCase):
             with patch.object(stage, "CURRENT", current):
                 unit.write_text(stage.render_unit())
             result = subprocess.run(
-                ["systemd-analyze", "--user", "verify", unit], capture_output=True, text=True
+                ["systemd-analyze", "--user", "verify", unit],
+                # CI runners have no login session.
+                env=dict(os.environ, XDG_RUNTIME_DIR=directory),
+                capture_output=True,
+                text=True,
             )
         self.assertEqual(result.returncode, 0, result.stderr)
         # Ignored settings only produce a warning and exit code 0.
