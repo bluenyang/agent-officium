@@ -25,7 +25,8 @@ jobs:
           echo "$GITHUB_WORKSPACE/.loctx/bin" >> "$GITHUB_PATH"
       - name: Scan Git history
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '0000000000000000000000000000000000000000' }}
+          # Releases call this workflow without a base revision and scan the full history.
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '--all' }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: bash script/scan.sh "$BASE_SHA" "$HEAD_SHA"
       - run: actionlint

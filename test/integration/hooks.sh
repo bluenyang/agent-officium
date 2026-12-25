@@ -47,4 +47,8 @@ if git --git-dir="$tmp/remote" show-ref --verify --quiet refs/heads/dirty; then
   echo "Unexpected push" >&2
   exit 1
 fi
+# A release scans the full history even when the revision is already on master.
+git update-ref refs/remotes/origin/master HEAD
+reject bash script/scan.sh --all HEAD
+grep -q fixture.txt "$tmp/log"
 echo 'Hook checks passed.'
