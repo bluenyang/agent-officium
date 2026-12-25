@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net"
@@ -11,6 +12,7 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"strings"
+	"syscall"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -293,10 +295,12 @@ func TestServeGracefulShutdown(t *testing.T) {
 	// Hold the request until Shutdown closes the listener, so that it drains.
 	for {
 		conn, err := net.DialTimeout("tcp", ln.Addr().String(), time.Second)
-		if err != nil {
+		if errors.Is(err, syscall.ECONNREFUSED) {
 			break
 		}
-		_ = conn.Close()
+		if err == nil {
+			_ = conn.Close()
+		}
 		if time.Now().After(deadline) {
 			t.Fatal("listener still open after the drain delay")
 		}
