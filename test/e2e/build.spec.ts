@@ -10,11 +10,16 @@ test("renders the build served through the Vite proxy", async ({ page, request }
 });
 
 test("a keyboard user can recover after a failed request", async ({ page }) => {
-  await page.route("**/api/version", (route) => route.fulfill({ status: 503 }), { times: 1 });
+  await page.route("**/api/version", (route) => route.fulfill({ status: 503 }), { times: 2 });
   await page.goto("/");
   await expect(page.getByRole("status")).toContainText("Could not load");
   await page.keyboard.press("Tab");
   const retry = page.getByRole("button", { name: "Try again" });
+  await expect(retry).toBeFocused();
+  const failedRetry = page.waitForResponse("**/api/version");
+  await page.keyboard.press("Enter");
+  await failedRetry;
+  await expect(page.getByRole("status")).toContainText("Could not load");
   await expect(retry).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("definition")).toHaveCount(2);
