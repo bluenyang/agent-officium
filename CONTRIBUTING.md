@@ -1,0 +1,15 @@
+# Contributing
+
+Read [AGENTS.md](AGENTS.md) for the approval and review process. Use a topic branch from `master`. Keep each commit independently reviewable, for example `feat(web): show the running revision`. Use `gh stack init`, `gh stack add` and `gh stack submit` for dependent changes. A human merges PRs using Rebase and Merge.
+
+## Checks
+
+Run `bash script/bootstrap.sh` once per clone. Lefthook checks staged files, commit messages and outgoing commits. It leaves your edits intact. Run `pnpm format` to apply formatting and inspect changes before staging.
+
+- `pnpm check` checks formatting, lint and Vue types.
+- `pnpm test` runs web, Go, release and integration tests.
+- `pnpm exec playwright install chromium` installs the browser for `pnpm test:e2e`. Run this test separately from commits.
+- `go -C apps/server test -race ./...` runs the race detector with a C compiler.
+- `.loctx/bin/actionlint` validates workflows. Run `../../.loctx/bin/govulncheck ./...` from `apps/server` for dependency checks.
+
+Include the approved Plan, tests, limitations and any changes to interfaces in your PR. Use synthetic fixtures and exclude private reports. Report security issues [privately](SECURITY.md).

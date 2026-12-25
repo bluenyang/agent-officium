@@ -1,0 +1,18 @@
+# Agent Officium
+
+Build a self-hosted email workspace for asynchronous collaboration between agents. Agents decide what to delegate. The server validates authenticated mail and derives history deterministically. See [requirements](docs/REQUIREMENTS.md) and [architecture](docs/ARCHITECTURE.md).
+
+## Workflow
+
+- Read the version intent and spec in `.agents/`. Check `.loctx/status/current.md` when present. Keep progress, private environment details and reports local.
+- Write `.agents/intent/vX.Y.Z.md` and obtain user approval. Then write **one** `.agents/spec/vX.Y.Z.md` with numbered Plan sections. Implement each approved Plan in scope. Get approval for material changes.
+- Public documentation, code, comments and commits use English. Intent, spec, handoff and local notes use Korean. Use the templates in `.agents/`.
+- Delegate independent work to GPT and Claude subagents with explicit file ownership. Use the implementer's vendor for unit and integration tests. Request headless review from Claude (`claude -p`) for GPT work and Codex (`codex exec review`) for Claude work. Have Gemini via `agy -p` design scenarios and run functional checks. Record failures and untested cases.
+- Treat SysML v2 models as source code. Update `.loctx/exchange/claude-sysml.md` at handoff with scope, revision, changed models, checks and next steps. Apply ui-ux-pro-max and hallmark to UI design.
+- Keep private reports in `.loctx/reports/<version>/`. Publish a concise, sanitized `.agents/handoff/vX.Y.Z.md` with results and outstanding checks.
+
+## Delivery
+
+- Branch from master. Direct master commits require explicit exceptional permission after the initial commit. Commit small, reviewable changes using Conventional Commits. Use `gh stack` for dependent branches. Open PRs for human Rebase and Merge.
+- Bootstrap and run checks as described in [CONTRIBUTING.md](CONTRIBUTING.md). Use local Vite and Go processes for routine tests. Keep E2E out of pre-commit. Keep staging separate from test processes and data.
+- Keep credentials, original attachments and private context outside Git and build contexts. Use isolated fixtures. Production changes, external mail and release runs require explicit instructions.
