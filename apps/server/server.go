@@ -1,0 +1,211 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/netip"
+	"path"
+	"strings"
+	"sync/atomic"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+)
+
+// shutdownTimeout bounds how long in-flight requests may run after a stop signal.
+const shutdownTimeout = 10 * time.Second
+
+// BuildInfo is the version metadata reported by /api/version.
+type BuildInfo struct {
+	Version string `json:"version"`
+	Commit  string `json:"commit"`
+}
+
+// App holds the shared state of the HTTP server.
+type App struct {
+	logger  *slog.Logger
+	build   BuildInfo
+	allowed []netip.Prefix
+	web     fs.FS // nil when the binary is built without embedded web assets
+	ready   atomic.Bool
+}
+
+// NewApp creates an App. web may be nil.
+func NewApp(logger *slog.Logger, build BuildInfo, allowed []netip.Prefix, web fs.FS) *App {
+	return &App{logger: logger, build: build, allowed: allowed, web: web}
+}
+
+// Ready reports whether the server currently accepts traffic.
+func (a *App) Ready() bool { return a.ready.Load() }
+
+// SetReady updates the readiness state reported by /readyz.
+func (a *App) SetReady(v bool) { a.ready.Store(v) }
+
+// Handler builds the HTTP handler shared by development and release builds.
+func (a *App) Handler() http.Handler {
+	r := chi.NewRouter()
+	r.Use(a.logRequests)
+	r.Use(middleware.Recoverer)
+	if len(a.allowed) > 0 {
+		r.Use(a.restrictPeers)
+	}
+
+	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	})
+	r.Get("/readyz", func(w http.ResponseWriter, _ *http.Request) {
+		if !a.Ready() {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "not_ready"})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ready"})
+	})
+
+	api := chi.NewRouter()
+	api.Get("/version", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, a.build)
+	})
+	api.NotFound(func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
+	})
+	api.MethodNotAllowed(func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method_not_allowed"})
+	})
+	r.Mount("/api", api)
+
+	r.NotFound(a.serveWeb)
+	return r
+}
+
+// writeJSON writes v as a JSON response that clients must not cache.
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+// serveWeb serves embedded web assets. Extensionless paths fall back to
+// index.html for client-side routing; missing files with an extension return 404.
+func (a *App) serveWeb(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.Header().Set("Allow", "GET, HEAD")
+		http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
+		return
+	}
+	if a.web == nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	name := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
+	if name == "" {
+		name = "index.html"
+	}
+	info, err := fs.Stat(a.web, name)
+	if err != nil || info.IsDir() {
+		if path.Ext(name) != "" {
+			http.NotFound(w, r)
+			return
+		}
+		name = "index.html"
+		if _, err := fs.Stat(a.web, name); err != nil {
+			http.NotFound(w, r)
+			return
+		}
+	}
+	if name == "index.html" {
+		w.Header().Set("Cache-Control", "no-cache")
+	}
+	http.ServeFileFS(w, r, a.web, name)
+}
+
+// restrictPeers rejects requests whose TCP peer address is outside the
+// allowed prefixes. Forwarding headers are intentionally ignored.
+func (a *App) restrictPeers(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !a.peerAllowed(r.RemoteAddr) {
+			http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (a *App) peerAllowed(remoteAddr string) bool {
+	ap, err := netip.ParseAddrPort(remoteAddr)
+	if err != nil {
+		return false
+	}
+	addr := ap.Addr().Unmap().WithZone("")
+	for _, p := range a.allowed {
+		if p.Contains(addr) {
+			return true
+		}
+	}
+	return false
+}
+
+// logRequests records method, path, status and duration. The query string,
+// headers, bodies and peer addresses are not logged to avoid recording user data.
+func (a *App) logRequests(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
+		next.ServeHTTP(ww, r)
+		status := ww.Status()
+		if status == 0 {
+			status = http.StatusOK
+		}
+		a.logger.LogAttrs(r.Context(), slog.LevelInfo, "request",
+			slog.String("method", r.Method),
+			slog.String("path", r.URL.Path),
+			slog.Int("status", status),
+			slog.Duration("duration", time.Since(start)),
+		)
+	})
+}
+
+// Serve runs the HTTP server on ln until ctx is cancelled, then marks the app
+// not ready and waits up to shutdownTimeout for in-flight requests.
+func (a *App) Serve(ctx context.Context, ln net.Listener, handler http.Handler) error {
+	srv := &http.Server{
+		Handler:           handler,
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		ErrorLog:          slog.NewLogLogger(a.logger.Handler(), slog.LevelWarn),
+	}
+
+	errCh := make(chan error, 1)
+	go func() { errCh <- srv.Serve(ln) }()
+	a.SetReady(true)
+	a.logger.Info("server started", slog.String("addr", ln.Addr().String()))
+
+	select {
+	case err := <-errCh:
+		a.SetReady(false)
+		return err
+	case <-ctx.Done():
+	}
+
+	a.SetReady(false)
+	a.logger.Info("shutting down", slog.Duration("timeout", shutdownTimeout))
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+	err := srv.Shutdown(shutdownCtx)
+	if serveErr := <-errCh; serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
+		return serveErr
+	}
+	if err != nil {
+		_ = srv.Close()
+		return err
+	}
+	a.logger.Info("server stopped")
+	return nil
+}
