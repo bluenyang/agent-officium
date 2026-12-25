@@ -1,0 +1,16 @@
+*
+!package.json
+!pnpm-workspace.yaml
+!pnpm-lock.yaml
+!script/build.sh
+!apps/web/**
+!apps/server/**
+**/.env*
+**/.npmrc
+**/*.pem
+**/*.key
+**/node_modules
+**/dist
+**/.vite
+**/coverage
+**/bin

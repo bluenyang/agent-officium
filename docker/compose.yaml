@@ -1,0 +1,10 @@
+services:
+  officium:
+    image: ghcr.io/bluenyang/agent-officium:${OFFICIUM_VERSION:-0.0.1}
+    ports:
+      - "${OFFICIUM_HOST:-127.0.0.1}:${OFFICIUM_PORT:-8080}:8080"
+    restart: unless-stopped
+    stop_grace_period: 15s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
