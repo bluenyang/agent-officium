@@ -1,0 +1,15 @@
+commit-msg:
+  commands:
+    convention:
+      run: bash script/commit-msg.sh "{1}"
+
+pre-commit:
+  commands:
+    staged:
+      run: bash script/check.sh --staged
+
+pre-push:
+  commands:
+    secrets:
+      use_stdin: true
+      run: bash script/scan.sh
