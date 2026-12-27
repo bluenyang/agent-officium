@@ -1,6 +1,6 @@
 # Contributing
 
-Read [AGENTS.md](AGENTS.md) for the approval and review process. Use a topic branch from `master`. Keep each commit independently reviewable, for example `feat(web): show the running revision`. Use `gh stack init`, `gh stack add` and `gh stack submit` for dependent changes. A human merges PRs using Rebase and Merge.
+Read [AGENTS.md](AGENTS.md) for the approval and review process. Use a topic branch from `master`. Keep each commit independently reviewable, for example `feat(web): show the running revision`. Use `gh stack init`, `gh stack add` and `gh stack submit` for dependent changes. The maintainer merges PRs using Rebase and Merge, or a merge commit when conflicts require one.
 
 ## Checks
 
