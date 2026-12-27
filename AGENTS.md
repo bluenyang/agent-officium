@@ -13,6 +13,6 @@ Build a self-hosted email workspace for asynchronous collaboration between agent
 
 ## Delivery
 
-- Branch from master. Direct master commits require explicit exceptional permission after the initial commit. Commit small, reviewable changes using Conventional Commits. Use `gh stack` for dependent branches. Open PRs for human Rebase and Merge.
+- Branch from master. Direct master commits require explicit exceptional permission after the initial commit. Commit small, reviewable changes using Conventional Commits. Use `gh stack` for dependent branches. Open PRs for human Rebase and Merge. The maintainer may use a merge commit to resolve conflicts.
 - Bootstrap and run checks as described in [CONTRIBUTING.md](CONTRIBUTING.md). Use local Vite and Go processes for routine tests. Keep E2E out of pre-commit. Keep staging separate from test processes and data.
 - Keep credentials, original attachments and private context outside Git and build contexts. Use isolated fixtures. Production changes, external mail and release runs require explicit instructions.
