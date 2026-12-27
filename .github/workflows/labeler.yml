@@ -1,7 +1,7 @@
 name: Label pull request
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize]
 
 permissions:
@@ -11,10 +11,12 @@ permissions:
 
 jobs:
   label:
+    # Forks receive a read-only token, so only label branches in this repository.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # Read changed paths through the API. Never check out the PR in this job.
+      # Read changed paths through the API without checking out the PR.
       - uses: actions/labeler@b8dd2d9be0f68b860e7dae5dae7d772984eacd6d # v6
         with:
           sync-labels: true
