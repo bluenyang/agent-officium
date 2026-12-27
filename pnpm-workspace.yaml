@@ -4,3 +4,8 @@ packages:
 allowBuilds:
   lefthook: false
   vue-demi: false
+# js-beautify and editorconfig, used by @vue/test-utils, request vulnerable versions.
+# Remove these overrides when they accept the patched releases.
+overrides:
+  glob: 14.0.9
+  minimatch: 11.0.12
