@@ -10,6 +10,21 @@ from model_json import MODELS, ROOT, Model
 IDENTIFIER = re.compile(r"(ACC|CAP|PRO|TSK|DLV)-\d\d")
 CASE = re.compile(r"(AT|MV)-\d\d")
 TRIALS = {"AT-11", "AT-12"}
+# Other cases may cover the same requirement, so a link missing here would otherwise go unnoticed.
+ACCEPTANCE_LINKS = {
+    "AT-01": {"ACC-01"},
+    "AT-02": {"CAP-02", "CAP-08"},
+    "AT-03": {"CAP-05", "CAP-06"},
+    "AT-04": {"PRO-01", "PRO-02", "TSK-01"},
+    "AT-05": {"TSK-03", "TSK-13"},
+    "AT-06": {"CAP-08", "PRO-03", "PRO-04"},
+    "AT-07": {"CAP-09", "CAP-10", "TSK-09", "TSK-10"},
+    "AT-08": {"ACC-05", "ACC-06"},
+    "AT-09": {"TSK-05"},
+    "AT-10": {"DLV-01", "DLV-02"},
+    "AT-11": {"CAP-01", "CAP-02", "CAP-15"},
+    "AT-12": {"ACC-12", "PRO-08"},
+}
 
 
 def acceptance_table():
@@ -58,7 +73,7 @@ def trace(directory=MODELS, scenarios=ROOT / "test/fixtures/model/scenarios"):
             problems.append(f"{identifier} is defined more than once")
         kinds = [model.get(typing["type"])["declaredName"] for typing in model.owned(element, "FeatureTyping")]
         cases[identifier] = {"text": model.documentation(element), "kind": kinds[0] if kinds else None}
-        links = 0
+        linked = set()
         for membership in model.owned(element, "RequirementVerificationMembership"):
             for reference in membership["ownedRelatedElement"]:
                 target = model.subsetted(model.get(reference))
@@ -67,9 +82,11 @@ def trace(directory=MODELS, scenarios=ROOT / "test/fixtures/model/scenarios"):
                     problems.append(f"{identifier} verifies something that is not a requirement")
                     continue
                 rows[requirement]["cases"].append(identifier)
-                links += 1
-        if not links:
+                linked.add(requirement)
+        if not linked:
             problems.append(f"{identifier} verifies no requirement")
+        for requirement in sorted(ACCEPTANCE_LINKS.get(identifier, set()) - linked):
+            problems.append(f"{identifier} no longer verifies {requirement}")
 
     for identifier, row in rows.items():
         if not row["parts"]:

@@ -1,0 +1,72 @@
+{
+  "title": "References lead through mail without a declaration or Task ID",
+  "requirements": ["PRO-04", "TSK-18"],
+  "agents": ["planner", "worker", "reviewer"],
+  "mail": [
+    {
+      "id": "m1",
+      "sender": "planner",
+      "to": ["worker"],
+      "receivedAt": 10,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Pending"
+    },
+    {
+      "id": "m2",
+      "sender": "planner",
+      "to": ["worker"],
+      "repliesTo": ["m1"],
+      "receivedAt": 20,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB"
+    },
+    {
+      "id": "m3",
+      "sender": "worker",
+      "to": ["planner"],
+      "repliesTo": ["m2"],
+      "receivedAt": 30,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Accepted"
+    },
+    {
+      "id": "m4",
+      "sender": "planner",
+      "to": ["worker"],
+      "repliesTo": ["m3"],
+      "receivedAt": 40,
+      "declaration": "Pending"
+    },
+    {
+      "id": "m5",
+      "sender": "worker",
+      "to": ["planner"],
+      "repliesTo": ["m4"],
+      "receivedAt": 50,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Done"
+    }
+  ],
+  "expected": {
+    "tasks": {
+      "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB": {
+        "status": "requestDone",
+        "requests": [
+          {
+            "openedBy": "m1",
+            "requester": "planner",
+            "assignee": "worker",
+            "status": "requestDone",
+            "changedBy": ["m3", "m5"]
+          }
+        ]
+      }
+    },
+    "outcomes": {
+      "m1": ["opened"],
+      "m2": ["missing_status"],
+      "m3": ["changed"],
+      "m4": ["missing_task_id"],
+      "m5": ["changed"]
+    }
+  }
+}

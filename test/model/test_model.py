@@ -44,11 +44,11 @@ class ModelTest(unittest.TestCase):
         return line
 
     def replay_problems(self, directory):
-        transitions = replay.read_transitions(directory)
+        lifecycle = replay.read_lifecycle(directory)
         return [
             problem
             for path in sorted(replay.SCENARIOS.glob("*.json"))
-            for problem in replay.check_scenario(json.loads(path.read_text()), transitions)
+            for problem in replay.check_scenario(json.loads(path.read_text()), lifecycle)
         ]
 
 
@@ -105,6 +105,11 @@ class TraceTest(ModelTest):
         line = self.line("verification.sysml", "verify", "boundedSendRate")
         self.assert_problem(self.change("verification.sysml", line), "DLV-04 has no verification case")
 
+    def test_missing_acceptance_link(self):
+        links = "verify archiveCopy;\n            verify internalCollection;\n            verify externalCollection;"
+        directory = self.change("verification.sysml", links, links.replace("verify externalCollection;", ""))
+        self.assert_problem(directory, "AT-11 no longer verifies CAP-02")
+
     def test_missing_acceptance_case(self):
         self.assert_problem(self.change("verification.sysml", "<'AT-04'>"), "AT-04 is missing from the model")
 
@@ -127,6 +132,11 @@ class ReplayTest(ModelTest):
         line = self.line("states.sysml", "transition acceptedToDone ")
         reopen = "transition reopen first requestDone accept : AssigneeAccepted then requestAccepted;\n"
         self.assertTrue(self.replay_problems(self.change("states.sysml", line, line + reopen)))
+
+    def test_request_must_start_pending(self):
+        old = "then requestPending;\n        state requestPending;"
+        directory = self.change("states.sysml", old, old.replace("then requestPending", "then requestAccepted"))
+        self.assertTrue(self.replay_problems(directory))
 
     def test_overall_status_matches_model(self):
         for size in (1, 2, 3):

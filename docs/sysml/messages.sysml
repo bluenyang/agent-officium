@@ -66,12 +66,20 @@ package OfficiumMessages {
     item def DirectoryQuery;
     item def DirectoryEntry;
     item def HistoryQuery;
-    item def RecordChange;
+    item def CollectionCheckpoint;
+    item def AccountChange;
+    item def AccountResult;
+    item def RecordChange {
+        doc /* One consistent write. History changes and the checkpoint of their mail are stored together. */
+        item histories : TaskHistory[0..*];
+        item checkpoint : CollectionCheckpoint[0..1];
+    }
     item def RecordSet;
 
     item def AssigneeAccepted;
     item def AssigneeDone;
     item def SubmissionAccepted;
+    item def DeliveryAccepted;
     item def TransientFailure;
     item def PermanentFailure;
     item def RetryDue;
@@ -121,84 +129,166 @@ package OfficiumMessages {
         first rejectMail then done;
     }
 
-    action def EvaluateTask {
-        doc /* Derive the history of one Task ID from all of its stored mail. Repeat after each collection. */
+    action def DeriveHistories {
+        doc /* Derive every task history from all verified mail. Repeat after each collection. */
         in item collected : MailRecord[1..*];
-        out item history : TaskHistory;
+        out item histories : TaskHistory[0..*];
 
         first start;
-        then action mergeCopies;
-        then action orderMail {
-            doc /* Place each mail after the mail it replies to. Order the rest by receivedAt, then by messageId. */
+        then action mergeCopies {
+            doc /* Keep the copy with the earliest receivedAt. The content breaks a tie. */
+            out item merged : MailRecord[1..*];
         }
-        then action evaluateEach : EvaluateMail;
+        then action orderMail {
+            doc /* Place each mail after the mail it refers to. Order the rest, and any circular references, by
+                 * receivedAt and then by messageId.
+                 */
+            out item sequence : MailRecord[1..*] ordered;
+        }
+        then for current : MailRecord in orderMail.sequence {
+            action evaluateCurrent : EvaluateMail {
+                doc /* The input is the current mail. The pinned toolkit cannot resolve a loop variable in a binding. */
+            }
+        }
         then action summarize {
-            doc /* Apply OverallStatus to every request of the task. */
+            doc /* Apply OverallStatus to each task that has at least one request. */
         }
         then done;
     }
 
     action def EvaluateMail {
-        doc /* Evaluate one mail against the requests opened by earlier mail. The mail that opens a request, its
-             * inquiries and matched declarations belong to that request. Follow references from the nearest
-             * mail to the oldest, skip mail that belongs to no candidate request and stop at the first match.
-             */
+        doc /* Evaluate one mail against the requests that earlier mail opened under the same Task ID. */
         in item mail : MailRecord;
+        attribute isDeliveryNotice : Boolean;
+        attribute hasTaskId : Boolean;
         attribute hasDeclaration : Boolean;
-        attribute repliesWithinOpenRequest : Boolean {
-            doc /* True if the references lead to an open request between the sender and this recipient. */
-        }
-        attribute awaitsReferencedMail : Boolean {
-            doc /* True if following the references reaches mail that is not collected yet. */
-        }
-        attribute hasAssignee : Boolean;
+        attribute quotesDeclaration : Boolean;
         attribute declaresPending : Boolean;
-        attribute comesFromRequester : Boolean {
-            doc /* The mail belongs to a request the sender opened and matches none assigned to the sender. */
-        }
-        attribute matchCount : Natural {
-            doc /* Requests of the sender found through the references. Zero if awaitsReferencedMail. Without any
-                 * reference, open requests assigned to the sender whose requester is a recipient.
-                 */
-        }
 
         first start;
         then decide;
-        if not hasDeclaration then holdWithoutDeclaration;
-        if hasDeclaration and declaresPending then selectAssignees;
-        if hasDeclaration and not declaresPending then matchRequest;
+        if isDeliveryNotice then keepNotice;
+        if not isDeliveryNotice and not hasTaskId then holdWithoutTaskId;
+        if not isDeliveryNotice and hasTaskId and not hasDeclaration and quotesDeclaration then holdQuotedDeclaration;
+        if not isDeliveryNotice and hasTaskId and not hasDeclaration and not quotesDeclaration then holdWithoutDeclaration;
+        if not isDeliveryNotice and hasTaskId and hasDeclaration and declaresPending then evaluatePending;
+        if not isDeliveryNotice and hasTaskId and hasDeclaration and not declaresPending then evaluateReply;
 
+        action keepNotice;
+        action holdWithoutTaskId;
+        action holdQuotedDeclaration;
         action holdWithoutDeclaration;
+        action evaluatePending : EvaluatePending {
+            in item mail = EvaluateMail::mail;
+        }
+        action evaluateReply : EvaluateReply {
+            in item mail = EvaluateMail::mail;
+        }
 
-        action selectAssignees {
-            doc /* Take registered To recipients. Exclude the sender and the archive. Repeat the decision for each. */
+        first keepNotice then done;
+        first holdWithoutTaskId then done;
+        first holdQuotedDeclaration then done;
+        first holdWithoutDeclaration then done;
+        first evaluatePending then done;
+        first evaluateReply then done;
+    }
+
+    action def FindNearestRequest {
+        doc /* Follow references breadth-first from the nearest mail and return the first candidate request found. A
+             * request is found through the mail that opened it or a declaration matched to it. Skip other
+             * collected mail, whatever its Task ID or declaration, and continue with its references. Stop at mail
+             * that is not collected. Rejected mail counts as not collected.
+             */
+        in item mail : MailRecord;
+        in item candidates : RequestRecord[0..*];
+        out item nearest : RequestRecord[0..1];
+        out attribute reachedMissingMail : Boolean;
+    }
+
+    action def EvaluatePending {
+        in item mail : MailRecord;
+
+        first start;
+        then action selectAssignees {
+            doc /* Take registered To recipients. Exclude the sender and the archive. */
+            out attribute assignees : String[0..*];
+            attribute hasAssignee : Boolean;
         }
         then decide;
-        if not hasAssignee then holdWithoutAssignee;
-        if hasAssignee and awaitsReferencedMail then holdUntilRequest;
-        if hasAssignee and not awaitsReferencedMail and repliesWithinOpenRequest then recordInquiry;
-        if hasAssignee and not awaitsReferencedMail and not repliesWithinOpenRequest then openRequest;
+        if selectAssignees.hasAssignee then evaluateAssignees;
+        else holdWithoutAssignee;
         action holdWithoutAssignee;
-        action recordInquiry;
-        action openRequest;
+        action evaluateAssignees {
+            for recipient : String in selectAssignees.assignees {
+                action findRequest : FindNearestRequest {
+                    doc /* Candidates are requests between the sender and this recipient in either direction. */
+                    in item mail = EvaluatePending::mail;
+                    attribute isOpen : Boolean;
+                }
+                then decide;
+                if findRequest.reachedMissingMail then holdUntilRequest;
+                if not findRequest.reachedMissingMail and findRequest.isOpen then recordInquiry;
+                if not findRequest.reachedMissingMail and not findRequest.isOpen then openRequest;
+                action holdUntilRequest;
+                action recordInquiry;
+                action openRequest;
+            }
+        }
+        first holdWithoutAssignee then done;
+        first evaluateAssignees then done;
+    }
 
-        action matchRequest;
+    action def EvaluateReply {
+        doc /* Evaluate Accepted or Done. */
+        in item mail : MailRecord;
+        attribute hasReferences : Boolean;
+
+        first start;
         then decide;
-        if matchCount == 1 then applyDeclaration;
-        if matchCount > 1 then holdAmbiguous;
-        if matchCount == 0 and comesFromRequester then recordRequesterDeclaration;
-        if matchCount == 0 and not comesFromRequester then holdUntilRequest;
+        if hasReferences then findReportedRequest;
+        else findOpenRequests;
+
+        action findReportedRequest : FindNearestRequest {
+            doc /* Candidates are requests assigned to the sender whose requester is in To. */
+            in item mail = EvaluateReply::mail;
+            attribute isFound : Boolean;
+        }
+        then decide;
+        if findReportedRequest.isFound then applyDeclaration;
+        else findSenderRequest;
+
+        action findSenderRequest : FindNearestRequest {
+            doc /* Candidates are all requests in which the sender takes part. */
+            in item mail = EvaluateReply::mail;
+            attribute isFound : Boolean;
+            attribute senderIsRequester : Boolean;
+        }
+        then decide;
+        if findSenderRequest.isFound and findSenderRequest.senderIsRequester then recordRequesterDeclaration;
+        if findSenderRequest.isFound and not findSenderRequest.senderIsRequester and not findReportedRequest.reachedMissingMail then applyDeclaration;
+        if findSenderRequest.isFound and not findSenderRequest.senderIsRequester and findReportedRequest.reachedMissingMail then holdUntilRequest;
+        if not findSenderRequest.isFound then holdUntilRequest;
+
+        action findOpenRequests {
+            doc /* Count open requests assigned to the sender whose requester is in To. */
+            attribute matchCount : Natural;
+            attribute senderRequestedRecipient : Boolean;
+        }
+        then decide;
+        if findOpenRequests.matchCount == 1 then applyDeclaration;
+        if findOpenRequests.matchCount > 1 then holdAmbiguous;
+        if findOpenRequests.matchCount == 0 and findOpenRequests.senderRequestedRecipient then recordRequesterDeclaration;
+        if findOpenRequests.matchCount == 0 and not findOpenRequests.senderRequestedRecipient then holdUntilRequest;
+
         action applyDeclaration {
-            doc /* Send the declaration to RequestLifecycle. Record it unchanged if no transition accepts it. */
+            doc /* Send the declaration to the RequestLifecycle of the request. Record it unchanged if no transition
+                 * accepts it.
+                 */
         }
         action holdAmbiguous;
         action recordRequesterDeclaration;
         action holdUntilRequest;
 
-        first holdWithoutDeclaration then done;
-        first holdWithoutAssignee then done;
-        first recordInquiry then done;
-        first openRequest then done;
         first applyDeclaration then done;
         first holdAmbiguous then done;
         first recordRequesterDeclaration then done;
@@ -206,7 +296,7 @@ package OfficiumMessages {
     }
 
     action def SendMail {
-        doc /* Submit one mail. Delivery results never reach EvaluateMail. */
+        doc /* Submit one mail. Delivery results never change a request. */
         in item draft : OutgoingMail;
         out item outcome : SubmissionOutcome;
         attribute alreadySubmitted : Boolean;
@@ -233,27 +323,30 @@ package OfficiumMessages {
     dependency CollectExternalMail::checkSender to trustedAuthenticationResults;
     dependency CollectExternalMail::rejectMail to unverifiedSenderRejection;
     dependency CollectExternalMail::keepNotice to deliveryNoticeSeparation;
-    dependency EvaluateTask::mergeCopies to copyMerging;
-    dependency EvaluateTask::orderMail to canonicalOrder;
-    dependency EvaluateTask::orderMail to reproducibleHistory;
-    dependency EvaluateTask::summarize to overallStatus;
-    dependency EvaluateMail::holdWithoutDeclaration to quotedDeclaration;
+    dependency DeriveHistories::mergeCopies to copyMerging;
+    dependency DeriveHistories::orderMail to canonicalOrder;
+    dependency DeriveHistories::orderMail to reproducibleHistory;
+    dependency DeriveHistories::summarize to overallStatus;
+    dependency EvaluateMail::holdWithoutTaskId to missingDeclaration;
     dependency EvaluateMail::holdWithoutDeclaration to missingDeclaration;
-    dependency EvaluateMail::selectAssignees to requestPerAssignee;
-    dependency EvaluateMail::selectAssignees to excludedAssignees;
-    dependency EvaluateMail::recordInquiry to inquiry;
-    dependency EvaluateMail::openRequest to requestPerAssignee;
-    dependency EvaluateMail::openRequest to renewedRequest;
-    dependency EvaluateMail::openRequest to handover;
-    dependency EvaluateMail::matchRequest to assigneeControl;
-    dependency EvaluateMail::applyDeclaration to directCompletion;
-    dependency EvaluateMail::applyDeclaration to finalCompletion;
-    dependency EvaluateMail::applyDeclaration to traceableChange;
-    dependency EvaluateMail::holdAmbiguous to ambiguousReply;
-    dependency EvaluateMail::holdAmbiguous to visibleReason;
-    dependency EvaluateMail::recordRequesterDeclaration to requesterCompletion;
-    dependency EvaluateMail::holdUntilRequest to earlyReply;
-    dependency EvaluateMail::holdUntilRequest to visibleReason;
+    dependency EvaluateMail::holdQuotedDeclaration to quotedDeclaration;
+    dependency FindNearestRequest to requestMatching;
+    dependency EvaluatePending::selectAssignees to requestPerAssignee;
+    dependency EvaluatePending::selectAssignees to excludedAssignees;
+    dependency EvaluatePending::evaluateAssignees to inquiry;
+    dependency EvaluatePending::evaluateAssignees to renewedRequest;
+    dependency EvaluatePending::evaluateAssignees to handover;
+    dependency EvaluatePending::evaluateAssignees to earlyReply;
+    dependency EvaluateReply::findReportedRequest to assigneeControl;
+    dependency EvaluateReply::findOpenRequests to requestMatching;
+    dependency EvaluateReply::applyDeclaration to directCompletion;
+    dependency EvaluateReply::applyDeclaration to finalCompletion;
+    dependency EvaluateReply::applyDeclaration to traceableChange;
+    dependency EvaluateReply::holdAmbiguous to ambiguousReply;
+    dependency EvaluateReply::holdAmbiguous to visibleReason;
+    dependency EvaluateReply::recordRequesterDeclaration to requesterCompletion;
+    dependency EvaluateReply::holdUntilRequest to earlyReply;
+    dependency EvaluateReply::holdUntilRequest to visibleReason;
     dependency SendMail::checkSendRate to boundedSendRate;
     dependency SendMail::findIdempotencyKey to idempotentSend;
     dependency SendMail::recordSubmission to separateDeliveryState;
