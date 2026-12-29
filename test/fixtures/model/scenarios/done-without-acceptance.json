@@ -1,0 +1,44 @@
+{
+  "title": "The assignee completes the request in the first reply",
+  "requirements": ["TSK-04"],
+  "agents": ["planner", "worker", "reviewer"],
+  "mail": [
+    {
+      "id": "m1",
+      "sender": "planner",
+      "to": ["worker"],
+      "receivedAt": 10,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Pending"
+    },
+    {
+      "id": "m2",
+      "sender": "worker",
+      "to": ["planner"],
+      "repliesTo": ["m1"],
+      "receivedAt": 20,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Done"
+    }
+  ],
+  "expected": {
+    "tasks": {
+      "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB": {
+        "status": "requestDone",
+        "requests": [
+          {
+            "openedBy": "m1",
+            "requester": "planner",
+            "assignee": "worker",
+            "status": "requestDone",
+            "changedBy": ["m2"]
+          }
+        ]
+      }
+    },
+    "outcomes": {
+      "m1": ["opened"],
+      "m2": ["changed"]
+    }
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "title": "The assignee delegates to another agent and stays responsible",
+  "requirements": ["TSK-08", "TSK-05"],
+  "agents": ["planner", "worker", "reviewer"],
+  "mail": [
+    {
+      "id": "m1",
+      "sender": "planner",
+      "to": ["worker"],
+      "receivedAt": 10,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Pending"
+    },
+    {
+      "id": "m2",
+      "sender": "worker",
+      "to": ["reviewer"],
+      "repliesTo": ["m1"],
+      "receivedAt": 20,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Pending"
+    },
+    {
+      "id": "m3",
+      "sender": "reviewer",
+      "to": ["worker"],
+      "repliesTo": ["m1", "m2"],
+      "receivedAt": 30,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Done"
+    }
+  ],
+  "expected": {
+    "tasks": {
+      "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB": {
+        "status": "requestAccepted",
+        "requests": [
+          {
+            "openedBy": "m1",
+            "requester": "planner",
+            "assignee": "worker",
+            "status": "requestPending",
+            "changedBy": []
+          },
+          {
+            "openedBy": "m2",
+            "requester": "worker",
+            "assignee": "reviewer",
+            "status": "requestDone",
+            "changedBy": ["m3"]
+          }
+        ]
+      }
+    },
+    "outcomes": {
+      "m1": ["opened"],
+      "m2": ["opened"],
+      "m3": ["changed"]
+    }
+  }
+}
