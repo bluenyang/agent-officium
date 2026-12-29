@@ -1,0 +1,43 @@
+{
+  "title": "A reply without references matches the only open request",
+  "requirements": ["TSK-03"],
+  "agents": ["planner", "worker", "reviewer"],
+  "mail": [
+    {
+      "id": "m1",
+      "sender": "planner",
+      "to": ["worker"],
+      "receivedAt": 10,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Pending"
+    },
+    {
+      "id": "m2",
+      "sender": "worker",
+      "to": ["planner"],
+      "receivedAt": 20,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Accepted"
+    }
+  ],
+  "expected": {
+    "tasks": {
+      "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB": {
+        "status": "requestAccepted",
+        "requests": [
+          {
+            "openedBy": "m1",
+            "requester": "planner",
+            "assignee": "worker",
+            "status": "requestAccepted",
+            "changedBy": ["m2"]
+          }
+        ]
+      }
+    },
+    "outcomes": {
+      "m1": ["opened"],
+      "m2": ["changed"]
+    }
+  }
+}

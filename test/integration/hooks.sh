@@ -12,6 +12,7 @@ git config user.email "hooks@example.invalid"
 ln -s "$root/node_modules" node_modules
 mkdir -p .loctx
 ln -s "$root/.loctx/bin" .loctx/bin
+ln -s "$root/.loctx/sysml-library" .loctx/sysml-library
 node_modules/.bin/lefthook install
 reject() {
   if "$@" > "$tmp/log" 2>&1; then
@@ -34,6 +35,24 @@ grep -q unstaged sample.ts
 base=$(git rev-parse HEAD)
 git init -q --bare "$tmp/remote"
 git push -q "$tmp/remote" HEAD:refs/heads/clean
+
+# Model checks read the index and run only when a model is staged.
+model=docs/sysml/states.sysml
+cp "$model" "$tmp/model"
+for fault in 'part broken : Missing;' 'part def {{' '  part   def   Unformatted;'; do
+  sed "\$ s/^}$/$fault\n}/" "$tmp/model" > "$model"
+  git add "$model"
+  cp "$tmp/model" "$model"
+  reject git commit -m "test: check models"
+  grep -q states.sysml "$tmp/log"
+  git add "$model"
+done
+echo 'part broken : Missing;' >> "$model"
+echo 'export const m = 1;' > other.ts
+git add other.ts
+git commit -qm "test: skip unstaged models"
+grep -q Missing "$model"
+git checkout -q -- "$model"
 
 # Generate a disposable credential-shaped fixture inside the temporary clone.
 python3 -c 'import secrets; print("gh" + "p_" + secrets.token_hex(18))' > fixture.txt

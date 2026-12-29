@@ -9,9 +9,9 @@
     "dev:server": "go -C apps/server run .",
     "build": "bash script/build.sh",
     "check": "bash script/check.sh",
-    "test": "pnpm --dir apps/web test && go -C apps/server test ./... && node --test test/release/*.test.mjs && bash test/integration/runtime.sh",
+    "test": "pnpm --dir apps/web test && go -C apps/server test ./... && node --test test/release/*.test.mjs && python3 -B -m unittest discover -s test/model && bash test/integration/runtime.sh",
     "test:e2e": "playwright test --config test/e2e/playwright.config.ts",
-    "format": "oxfmt --write . && cd apps/server && ../../.loctx/bin/golangci-lint fmt ./..."
+    "format": "oxfmt --write . && cd apps/server && ../../.loctx/bin/golangci-lint fmt ./... && cd ../.. && find docs/sysml -name '*.sysml' -exec .loctx/bin/sysmlv2 fmt {} +"
   },
   "devDependencies": {
     "@playwright/test": "1.65.0",

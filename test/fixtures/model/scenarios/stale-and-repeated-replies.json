@@ -1,0 +1,64 @@
+{
+  "title": "A late acceptance and a second completion leave the request done",
+  "requirements": ["TSK-09", "TSK-10", "CAP-09"],
+  "agents": ["planner", "worker", "reviewer"],
+  "mail": [
+    {
+      "id": "m1",
+      "sender": "planner",
+      "to": ["worker"],
+      "receivedAt": 10,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Pending"
+    },
+    {
+      "id": "m2",
+      "sender": "worker",
+      "to": ["planner"],
+      "repliesTo": ["m1"],
+      "receivedAt": 20,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Done"
+    },
+    {
+      "id": "m3",
+      "sender": "worker",
+      "to": ["planner"],
+      "repliesTo": ["m1"],
+      "receivedAt": 30,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Accepted"
+    },
+    {
+      "id": "m4",
+      "sender": "worker",
+      "to": ["planner"],
+      "repliesTo": ["m1", "m2"],
+      "receivedAt": 40,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Done"
+    }
+  ],
+  "expected": {
+    "tasks": {
+      "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB": {
+        "status": "requestDone",
+        "requests": [
+          {
+            "openedBy": "m1",
+            "requester": "planner",
+            "assignee": "worker",
+            "status": "requestDone",
+            "changedBy": ["m2"]
+          }
+        ]
+      }
+    },
+    "outcomes": {
+      "m1": ["opened"],
+      "m2": ["changed"],
+      "m3": ["recorded"],
+      "m4": ["recorded"]
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "title": "A request without a registered recipient is held for the operator",
+  "requirements": ["TSK-02", "TSK-14"],
+  "agents": ["planner", "worker", "reviewer"],
+  "mail": [
+    {
+      "id": "m1",
+      "sender": "planner",
+      "to": ["archive", "stranger"],
+      "receivedAt": 10,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Pending"
+    }
+  ],
+  "expected": {
+    "tasks": {},
+    "outcomes": {
+      "m1": ["no_assignee"]
+    }
+  }
+}

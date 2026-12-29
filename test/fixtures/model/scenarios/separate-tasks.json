@@ -1,0 +1,64 @@
+{
+  "title": "A reply with another Task ID is not matched by similarity",
+  "requirements": ["TSK-16", "PRO-05"],
+  "agents": ["planner", "worker", "reviewer"],
+  "mail": [
+    {
+      "id": "m1",
+      "sender": "planner",
+      "to": ["worker"],
+      "receivedAt": 10,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Pending"
+    },
+    {
+      "id": "m2",
+      "sender": "planner",
+      "to": ["worker"],
+      "receivedAt": 20,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAC",
+      "declaration": "Pending"
+    },
+    {
+      "id": "m3",
+      "sender": "worker",
+      "to": ["planner"],
+      "receivedAt": 30,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAC",
+      "declaration": "Done"
+    }
+  ],
+  "expected": {
+    "tasks": {
+      "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB": {
+        "status": "requestPending",
+        "requests": [
+          {
+            "openedBy": "m1",
+            "requester": "planner",
+            "assignee": "worker",
+            "status": "requestPending",
+            "changedBy": []
+          }
+        ]
+      },
+      "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAC": {
+        "status": "requestDone",
+        "requests": [
+          {
+            "openedBy": "m2",
+            "requester": "planner",
+            "assignee": "worker",
+            "status": "requestDone",
+            "changedBy": ["m3"]
+          }
+        ]
+      }
+    },
+    "outcomes": {
+      "m1": ["opened"],
+      "m2": ["opened"],
+      "m3": ["changed"]
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "title": "A follow-up waits until the mail it refers to is collected",
+  "requirements": ["TSK-11", "TSK-14"],
+  "agents": ["planner", "worker"],
+  "mail": [
+    {
+      "id": "m2",
+      "sender": "planner",
+      "to": ["worker"],
+      "repliesTo": ["m1"],
+      "receivedAt": 20,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Pending"
+    },
+    {
+      "id": "m3",
+      "sender": "worker",
+      "to": ["planner"],
+      "repliesTo": ["m1", "m2"],
+      "receivedAt": 30,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Done"
+    }
+  ],
+  "expected": {
+    "tasks": {},
+    "outcomes": {
+      "m2": ["waiting_for_request"],
+      "m3": ["waiting_for_request"]
+    }
+  }
+}

@@ -1,0 +1,135 @@
+{
+  "title": "Delegation, an inquiry, partial completion and a renewed request share one Task ID",
+  "requirements": ["TSK-05", "TSK-06", "TSK-07", "TSK-08", "TSK-10"],
+  "agents": ["planner", "worker", "reviewer", "helper"],
+  "mail": [
+    {
+      "id": "m1",
+      "sender": "planner",
+      "to": ["worker", "reviewer"],
+      "receivedAt": 10,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Pending"
+    },
+    {
+      "id": "m2",
+      "sender": "worker",
+      "to": ["planner"],
+      "repliesTo": ["m1"],
+      "receivedAt": 20,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Accepted"
+    },
+    {
+      "id": "m3",
+      "sender": "worker",
+      "to": ["helper"],
+      "repliesTo": ["m1", "m2"],
+      "receivedAt": 30,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Pending"
+    },
+    {
+      "id": "m4",
+      "sender": "helper",
+      "to": ["worker"],
+      "repliesTo": ["m1", "m2", "m3"],
+      "receivedAt": 40,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Pending"
+    },
+    {
+      "id": "m5",
+      "sender": "worker",
+      "to": ["helper"],
+      "repliesTo": ["m1", "m2", "m3", "m4"],
+      "receivedAt": 50,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Pending"
+    },
+    {
+      "id": "m6",
+      "sender": "helper",
+      "to": ["worker"],
+      "repliesTo": ["m1", "m2", "m3", "m4", "m5"],
+      "receivedAt": 60,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Done"
+    },
+    {
+      "id": "m7",
+      "sender": "worker",
+      "to": ["planner"],
+      "repliesTo": ["m1", "m2"],
+      "receivedAt": 70,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Done"
+    },
+    {
+      "id": "m8",
+      "sender": "reviewer",
+      "to": ["planner"],
+      "repliesTo": ["m1"],
+      "receivedAt": 80,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Done"
+    },
+    {
+      "id": "m9",
+      "sender": "planner",
+      "to": ["reviewer"],
+      "repliesTo": ["m1", "m8"],
+      "receivedAt": 90,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Pending"
+    }
+  ],
+  "expected": {
+    "tasks": {
+      "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB": {
+        "status": "requestAccepted",
+        "requests": [
+          {
+            "openedBy": "m1",
+            "requester": "planner",
+            "assignee": "reviewer",
+            "status": "requestDone",
+            "changedBy": ["m8"]
+          },
+          {
+            "openedBy": "m1",
+            "requester": "planner",
+            "assignee": "worker",
+            "status": "requestDone",
+            "changedBy": ["m2", "m7"]
+          },
+          {
+            "openedBy": "m3",
+            "requester": "worker",
+            "assignee": "helper",
+            "status": "requestDone",
+            "changedBy": ["m6"]
+          },
+          {
+            "openedBy": "m9",
+            "requester": "planner",
+            "assignee": "reviewer",
+            "status": "requestPending",
+            "changedBy": []
+          }
+        ]
+      }
+    },
+    "outcomes": {
+      "m1": ["opened"],
+      "m2": ["changed"],
+      "m3": ["opened"],
+      "m4": ["inquiry"],
+      "m5": ["inquiry"],
+      "m6": ["changed"],
+      "m7": ["changed"],
+      "m8": ["changed"],
+      "m9": ["opened"]
+    }
+  }
+}
