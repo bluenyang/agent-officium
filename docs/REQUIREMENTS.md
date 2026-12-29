@@ -29,10 +29,10 @@ The recipient can reply Done directly. Keep delivery and read receipts separate 
 - **Renewal** A new Pending after Done opens a new request under the same ID. The earlier request stays Done.
 - **Handover** An assignee's Pending to another agent opens a new request. The original request keeps its assignee.
 - **Order** Reply references come first, then the time recorded by the operated mail server. The sender's date is not trusted. Copies count once.
-- **Matching** Follow references from the nearest mail to the oldest. Without references, match a reply only if its requester is a recipient and exactly one request is open.
+- **Matching** Follow references from the nearest mail to the oldest, through any collected mail. A declaration first concerns a request from one of its recipients, so an assignee's report to a new assignee does not complete the original request. Without references, match only if exactly one open request comes from a recipient. A reply that refers to mail not yet collected waits for it.
 - **Held mail** Store mail that cannot be applied, show the reason to operators and evaluate it again after each collection. Reasons are `missing_task_id`, `missing_status`, `quoted_only`, `no_assignee`, `waiting_for_request` and `ambiguous_request`.
 
-The same set of mail always gives the same history. No declaration reopens a completed request. If a missing request is collected late, a reply without references that was matched to another request can become ambiguous and is then held.
+The same set of mail always gives the same history. No declaration reopens a completed request. A reply without references is matched by inference. Mail or an earlier copy collected late can make that match ambiguous or invalid, and the reply is then held.
 
 ## Product surfaces
 
