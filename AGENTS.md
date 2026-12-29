@@ -10,6 +10,8 @@ Build a self-hosted email workspace for asynchronous collaboration between agent
 - Delegate independent work to GPT and Claude subagents with explicit file ownership. Use the implementer's vendor for unit and integration tests. Request headless review from Claude (`claude -p`) for GPT work and Codex (`codex exec review`) for Claude work. Have Gemini via `agy -p` design scenarios and run functional checks. Record failures and untested cases.
 - Write the server, tools and checks in Go. Write the web app and E2E tests in TypeScript. Do not add new Python code. Move the existing Python to Go in v0.3.0.
 - Treat SysML v2 models as source code. Update `.loctx/exchange/claude-sysml.md` at handoff with scope, revision, changed models, checks and next steps. Apply ui-ux-pro-max and hallmark to UI design.
+- Draw documentation diagrams with diagram-design in `docs/diagrams/`. Edit the HTML source and export the SVG with system fonts. Update both when the models they show change.
+- Run humanize-scan on Korean intent, spec and handoff documents that are new or substantially rewritten. Run humanize-korean only when the scan finds three or more signals. Keep facts, numbers, identifiers and approved rules unchanged. Skip English documents, tables and logs.
 - Keep private reports in `.loctx/reports/<version>/`. Publish a concise, sanitized `.agents/handoff/vX.Y.Z.md` with results and outstanding checks.
 
 ## Delivery
