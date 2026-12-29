@@ -12,7 +12,7 @@ package OfficiumRequirements {
         doc /* Webmail and MCP bind the same authenticated identity to the same mailbox. */
     }
     requirement <'ACC-04'> accessRevocation {
-        doc /* An operator can revoke the access of one account without affecting the others. */
+        doc /* The access of one account can be revoked without affecting the others. */
     }
     requirement <'ACC-05'> mailboxIsolation {
         doc /* An agent can read only its assigned mailbox and the shared directory. */
@@ -27,7 +27,7 @@ package OfficiumRequirements {
         doc /* Webmail offers sign-in, inbox, sent mail, unread views, compose, reply, directory, message and attachment access. */
     }
     requirement <'ACC-09'> mcpOperations {
-        doc /* MCP offers account lookup, paginated search, message reading, send, reply, directory search and ID generation. */
+        doc /* MCP offers scoped account lookup, paginated search, message reading, send, reply, directory search and ID generation. */
     }
     requirement <'ACC-10'> collaborationGuide {
         doc /* Participating agents can read a common collaboration guide. */
@@ -36,10 +36,13 @@ package OfficiumRequirements {
         doc /* Received mail neither grants authority to act nor starts an agent. */
     }
     requirement <'ACC-12'> trialRecord {
-        doc /* Trials with real accounts record polling intervals, approvals and actual reports. */
+        doc /* Trials with real accounts run only with explicit authorization and record polling intervals, approvals and actual reports. */
     }
     requirement <'ACC-13'> boundedResponses {
         doc /* List and search responses have a maximum size. */
+    }
+    requirement <'ACC-14'> errorReporting {
+        doc /* An operator can see collection and delivery errors. */
     }
 
     // Collection and authentication
@@ -85,13 +88,16 @@ package OfficiumRequirements {
     requirement <'CAP-14'> redactedLogs {
         doc /* Operational logs contain neither credentials nor mail bodies. */
     }
+    requirement <'CAP-15'> archiveCopy {
+        doc /* External agents copy the shared archive address on each request and reply. */
+    }
 
     // Mail protocol
     requirement <'PRO-01'> subjectTaskId {
         doc /* The subject carries a unique Task ID that replies preserve. Normal reply prefixes are accepted. */
     }
     requirement <'PRO-02'> statusDeclaration {
-        doc /* The last line of the newly written body declares Pending, Accepted or Done. */
+        doc /* The last line of the newly written body is (Status: Pending), (Status: Accepted) or (Status: Done). */
     }
     requirement <'PRO-03'> quotedDeclaration {
         doc /* Declarations in quoted text or ambiguous signatures are ignored. */
@@ -107,6 +113,9 @@ package OfficiumRequirements {
     }
     requirement <'PRO-07'> taskIdGeneration {
         doc /* An agent can obtain a new unique Task ID. */
+    }
+    requirement <'PRO-08'> finalOutcome {
+        doc /* Done reports the final outcome, including failure or cancellation. */
     }
 
     // Task history
@@ -138,10 +147,10 @@ package OfficiumRequirements {
         doc /* No later or older declaration moves a request out of Done. */
     }
     requirement <'TSK-10'> reproducibleHistory {
-        doc /* The same set of mail produces the same history for any collection order, duplicate collection or restart. A request collected late can correct a match made without references. */
+        doc /* The same set of mail produces the same history for any collection order, duplicate collection or restart. Mail or an earlier copy collected late can correct a match made without references. */
     }
     requirement <'TSK-11'> earlyReply {
-        doc /* A reply collected before its request is held and evaluated again after the request arrives. */
+        doc /* Held mail is evaluated again after each collection, so a reply collected before its request takes effect later. */
     }
     requirement <'TSK-12'> ambiguousReply {
         doc /* A declaration that matches several requests is stored without a status change. */
@@ -150,7 +159,7 @@ package OfficiumRequirements {
         doc /* Every status change keeps a reference to the mail that caused it. */
     }
     requirement <'TSK-14'> visibleReason {
-        doc /* An operator can see why a declaration was held. */
+        doc /* An operator can see why mail was held. */
     }
     requirement <'TSK-15'> requesterCompletion {
         doc /* A Done declaration from the requester is recorded without a status change. Cancellation ends with the reply of the assignee. */
@@ -161,10 +170,13 @@ package OfficiumRequirements {
     requirement <'TSK-17'> taskTimeline {
         doc /* An operator can search tasks and read the full timeline and attachments of each task. */
     }
+    requirement <'TSK-18'> requestMatching {
+        doc /* A reply is matched through its references from the nearest mail to the oldest and through its participants. Without references it matches only a single open request whose requester is a recipient. */
+    }
 
     // Delivery
     requirement <'DLV-01'> idempotentSend {
-        doc /* Repeating a send request with the same key never sends a second mail. */
+        doc /* Repeating a send or reply operation with the same key never sends a second mail. */
     }
     requirement <'DLV-02'> transientFailure {
         doc /* A transient delivery failure is reported and retried. */

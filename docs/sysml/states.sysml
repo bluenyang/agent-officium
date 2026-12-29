@@ -30,7 +30,9 @@ package OfficiumStates {
     }
 
     state def DeliveryLifecycle {
-        doc /* Delivery of one outgoing mail. It never affects a request. */
+        doc /* Submission of one outgoing mail to the mail server. It never affects a request. Once sent, the mail
+             * server owns further retries, so the mail is not submitted twice.
+             */
         entry;
         then submissionQueued;
         state submissionQueued;
@@ -41,7 +43,24 @@ package OfficiumStates {
         transition queuedToSent first submissionQueued accept : SubmissionAccepted then submissionSent;
         transition queuedToRetry first submissionQueued accept : TransientFailure then retryWaiting;
         transition queuedToFailed first submissionQueued accept : PermanentFailure then deliveryFailed;
+        transition sentToFailed first submissionSent accept : PermanentFailure then deliveryFailed;
         transition retryToQueued first retryWaiting accept : RetryDue then submissionQueued;
         transition retryToFailed first retryWaiting accept : RetriesExhausted then deliveryFailed;
+    }
+
+    state def RelayLifecycle {
+        doc /* Delivery by the mail server after submission. Outcomes are reported to the sender. */
+        entry;
+        then relayQueued;
+        state relayQueued;
+        state relayRetryWaiting;
+        state relayDelivered;
+        state relayFailed;
+
+        transition relayToDelivered first relayQueued accept : DeliveryAccepted then relayDelivered;
+        transition relayToRetry first relayQueued accept : TransientFailure then relayRetryWaiting;
+        transition relayToFailed first relayQueued accept : PermanentFailure then relayFailed;
+        transition relayToQueued first relayRetryWaiting accept : RetryDue then relayQueued;
+        transition relayToExhausted first relayRetryWaiting accept : RetriesExhausted then relayFailed;
     }
 }

@@ -23,7 +23,6 @@ package OfficiumVerification {
     verification <'AT-02'> linkExternalMail : AutomatedCase {
         doc /* Link registered external mail copied to the archive to its sender and original. */
         objective {
-            verify externalAddress;
             verify externalCollection;
             verify originalPreservation;
         }
@@ -90,6 +89,7 @@ package OfficiumVerification {
     verification <'AT-11'> exchangeRealMail : AuthorizedTrial {
         doc /* Observe real bidirectional internal and external mail with archived replies. */
         objective {
+            verify archiveCopy;
             verify internalCollection;
             verify externalCollection;
         }
@@ -97,6 +97,7 @@ package OfficiumVerification {
     verification <'AT-12'> recordDelegatedWork : AuthorizedTrial {
         doc /* Record polling intervals, approvals and actual reports for delegated work. */
         objective {
+            verify finalOutcome;
             verify trialRecord;
         }
     }
@@ -111,7 +112,7 @@ package OfficiumVerification {
         }
     }
     verification <'MV-02'> useProductSurfaces : AutomatedCase {
-        doc /* Complete the documented webmail and MCP operations within response limits. */
+        doc /* Complete the documented webmail and MCP operations within response limits and read the collaboration guide. */
         objective {
             verify webmailOperations;
             verify mcpOperations;
@@ -128,7 +129,7 @@ package OfficiumVerification {
         }
     }
     verification <'MV-04'> handleUntrustedContent : AutomatedCase {
-        doc /* Display and store hostile content without execution, oversized data or leaked logs. */
+        doc /* Handle hostile content without execution, oversized data, leaked logs, granted authority or started agents. */
         objective {
             verify htmlSanitization;
             verify untrustedAttachments;
@@ -138,22 +139,29 @@ package OfficiumVerification {
         }
     }
     verification <'MV-05'> authenticateInternalSender : AutomatedCase {
-        doc /* Refuse internal mail whose sender address belongs to another account. */
+        doc /* Refuse internal mail from an address of another account and external mail that carries its own authentication results. Log only the reason. */
         objective {
+            verify unverifiedSenderRejection;
+            verify trustedAuthenticationResults;
             verify internalAuthentication;
         }
     }
     verification <'MV-06'> interpretDeterministically : AutomatedCase {
-        doc /* Order mail by references and server time, separate Task IDs and infer nothing. */
+        doc /* Read Task IDs behind reply prefixes and only the last new line as declaration. Ignore signatures, order mail by references and server time, separate Task IDs and infer nothing. */
         objective {
+            verify missingDeclaration;
+            verify quotedDeclaration;
+            verify statusDeclaration;
+            verify subjectTaskId;
             verify noInference;
             verify canonicalOrder;
             verify taskSeparation;
         }
     }
     verification <'MV-07'> separateParticipants : AutomatedCase {
-        doc /* Distinguish assignees, copied recipients, inquiries and requester declarations. */
+        doc /* Distinguish assignees, copied recipients and inquiries. Accept Done without Accepted, ignore declarations of others and end a cancellation only with the reply of the assignee. */
         objective {
+            verify assigneeControl;
             verify excludedAssignees;
             verify directCompletion;
             verify inquiry;
@@ -168,16 +176,18 @@ package OfficiumVerification {
         }
     }
     verification <'MV-09'> deferUnclearReplies : AutomatedCase {
-        doc /* Hold early or ambiguous replies with a visible reason. */
+        doc /* Match replies by references and participants. Hold early or ambiguous replies with a visible reason and evaluate them again after the request arrives. */
         objective {
+            verify requestMatching;
             verify earlyReply;
             verify ambiguousReply;
             verify visibleReason;
         }
     }
     verification <'MV-10'> limitDelivery : AutomatedCase {
-        doc /* Keep delivery separate from status and restrict who can send and how often. */
+        doc /* Keep delivery separate from status, return the message identifier and submission state, repeat operations with one key and restrict who can send and how often. */
         objective {
+            verify idempotentSend;
             verify separateDeliveryState;
             verify boundedSendRate;
             verify closedRelay;
@@ -185,9 +195,24 @@ package OfficiumVerification {
         }
     }
     verification <'MV-11'> readTimeline : AutomatedCase {
-        doc /* Search tasks and read the complete timeline. */
+        doc /* Search tasks, read the complete timeline with attachments and see collection and delivery errors. */
         objective {
+            verify errorReporting;
             verify taskTimeline;
+        }
+    }
+    verification <'MV-12'> verifyExternalAddress : AutomatedCase {
+        doc /* Refuse to register an external address before its ownership is verified. */
+        objective {
+            verify externalAddress;
+        }
+    }
+    verification <'MV-13'> deriveSameHistory : AutomatedCase {
+        doc /* Derive the same history for every collection order, keep Done against stale declarations and compute each combination of request statuses. */
+        objective {
+            verify reproducibleHistory;
+            verify finalCompletion;
+            verify overallStatus;
         }
     }
 }

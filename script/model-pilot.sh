@@ -23,14 +23,14 @@ fi
 
 mkdir "$tmp/work"
 cp "$root/test/model/PilotCheck.java" "$tmp/work/"
-mapfile -d '' models < <(find "$directory" -name '*.sysml' -print0 | sort -z)
+mapfile -d '' models < <(cd "$directory" && find . -name '*.sysml' -print0 | sort -z)
 if (( ${#models[@]} == 0 )); then
   echo "No SysML models in $directory" >&2
   exit 1
 fi
-cp "${models[@]}" "$tmp/work/"
+(cd "$directory" && cp --parents "${models[@]}" "$tmp/work/")
 chmod -R a+rX "$tmp"
 docker run --rm --network none --read-only --tmpfs /tmp --cap-drop ALL \
   --security-opt no-new-privileges --user 65532:65532 \
   --volume "$pilot/sysml:/pilot:ro,z" --volume "$tmp/work:/work:ro,z" --workdir /work \
-  "$java" sh -c "java -cp /pilot/jupyter-sysml-kernel-$version-all.jar PilotCheck.java /pilot/sysml.library *.sysml"
+  "$java" java -cp "/pilot/jupyter-sysml-kernel-$version-all.jar" PilotCheck.java /pilot/sysml.library "${models[@]}"

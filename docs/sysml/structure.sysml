@@ -15,6 +15,12 @@ package OfficiumStructure {
     port def MailStorePort {
         in item submission : OutgoingMail;
         out item stored : StoredMail;
+        out item delivery : DeliveryOutcome;
+    }
+    port def MailAccountPort {
+        doc /* Private administration interface of the mail server. */
+        in item change : AccountChange;
+        out item result : AccountResult;
     }
     port def RecordStorePort {
         in item change : RecordChange;
@@ -29,8 +35,10 @@ package OfficiumStructure {
         out item found : DirectoryEntry;
     }
     port def InterpretationPort {
-        in item verified : MailRecord;
-        out item interpreted : MailRecord;
+        in item records : MailRecord[0..*];
+        in item checkpoint : CollectionCheckpoint {
+            doc /* Position after these records. The tracker stores it together with the history. */
+        }
     }
     port def HistoryPort {
         in item query : HistoryQuery;
@@ -52,7 +60,11 @@ package OfficiumStructure {
     part def MailServer {
         doc /* Keeps accounts, original mail and attachments. Authenticates incoming mail. */
         port store : MailStorePort;
+        port accounts : MailAccountPort;
         port relay : ~RelayPort;
+        item relayQueue : OutgoingMail[0..*] {
+            exhibit state relayLifecycle : OfficiumStates::RelayLifecycle;
+        }
     }
     part def RecordDatabase {
         doc /* Keeps references, requests, status history and collection checkpoints. */
@@ -86,6 +98,7 @@ package OfficiumStructure {
     part def Directory {
         doc /* Agents, addresses, mailbox bindings and access rights. */
         port entries : DirectoryPort;
+        port accounts : ~MailAccountPort;
         port records : ~RecordStorePort;
     }
     part def Collector {
@@ -93,6 +106,9 @@ package OfficiumStructure {
         port mailStore : ~MailStorePort;
         port directory : ~DirectoryPort;
         port interpretation : ~InterpretationPort;
+        port checkpoints : ~RecordStorePort {
+            doc /* Read the last stored checkpoint. */
+        }
     }
     part def ProtocolInterpreter {
         doc /* Reads the Task ID and declaration deterministically. */
@@ -104,14 +120,18 @@ package OfficiumStructure {
         port incoming : InterpretationPort;
         port history : HistoryPort;
         port records : ~RecordStorePort;
-        exhibit state requestLifecycle : OfficiumStates::RequestLifecycle;
+        item requests : RequestRecord[0..*] {
+            exhibit state requestLifecycle : OfficiumStates::RequestLifecycle;
+        }
     }
     part def MailSender {
         doc /* Submits mail for the authenticated account. */
         port outgoing : SendPort;
         port mailStore : ~MailStorePort;
         port records : ~RecordStorePort;
-        exhibit state deliveryLifecycle : OfficiumStates::DeliveryLifecycle;
+        item outbox : OutgoingMail[0..*] {
+            exhibit state deliveryLifecycle : OfficiumStates::DeliveryLifecycle;
+        }
     }
 
     part collaboration {
@@ -149,6 +169,8 @@ package OfficiumStructure {
         connect officium.mcp.mailStore to stalwart.store;
         connect officium.collector.mailStore to stalwart.store;
         connect officium.sender.mailStore to stalwart.store;
+        connect officium.directory.accounts to stalwart.accounts;
+        connect officium.collector.checkpoints to database.records;
         connect officium.directory.records to database.records;
         connect officium.tracker.records to database.records;
         connect officium.sender.records to database.records;
@@ -156,37 +178,44 @@ package OfficiumStructure {
     }
 
     satisfy sharedIdentity  by collaboration.officium.webmail;
+    satisfy sharedIdentity  by collaboration.officium.mcp;
     satisfy webmailOperations  by collaboration.officium.webmail;
     satisfy htmlSanitization  by collaboration.officium.webmail;
     satisfy untrustedAttachments  by collaboration.officium.webmail;
     satisfy mcpOperations  by collaboration.officium.mcp;
+    satisfy boundedResponses  by collaboration.officium.webmail;
     satisfy boundedResponses  by collaboration.officium.mcp;
+    satisfy boundedResponses  by collaboration.officium.administration;
     satisfy taskIdGeneration  by collaboration.officium.mcp;
-    satisfy submissionResult  by collaboration.officium.mcp;
-    satisfy collaborationGuide  by collaboration.officium.administration;
+    satisfy submissionResult  by collaboration.officium.sender;
+    satisfy collaborationGuide  by collaboration.officium.mcp;
     satisfy visibleReason  by collaboration.officium.administration;
     satisfy taskTimeline  by collaboration.officium.administration;
     satisfy internalAccount  by collaboration.officium.directory;
+    satisfy internalAccount  by collaboration.stalwart;
     satisfy externalAddress  by collaboration.officium.directory;
     satisfy accessRevocation  by collaboration.officium.directory;
-    satisfy mailboxIsolation  by collaboration.officium.directory;
-    satisfy credentialIsolation  by collaboration.officium.directory;
+    satisfy mailboxIsolation  by collaboration.officium.webmail;
+    satisfy mailboxIsolation  by collaboration.officium.mcp;
+    satisfy credentialIsolation  by collaboration.officium;
     satisfy internalCollection  by collaboration.officium.collector;
     satisfy externalCollection  by collaboration.officium.collector;
-    satisfy passiveArchive  by collaboration.officium.collector;
+    satisfy passiveArchive  by collaboration.stalwart;
     satisfy internalAuthentication  by collaboration.officium.collector;
     satisfy trustedAuthenticationResults  by collaboration.officium.collector;
     satisfy unverifiedSenderRejection  by collaboration.officium.collector;
     satisfy deliveryNoticeSeparation  by collaboration.officium.collector;
     satisfy copyMerging  by collaboration.officium.collector;
     satisfy resumableCollection  by collaboration.officium.collector;
-    satisfy redactedLogs  by collaboration.officium.collector;
+    satisfy redactedLogs  by collaboration.officium;
     satisfy subjectTaskId  by collaboration.officium.interpreter;
+    satisfy subjectTaskId  by collaboration.officium.sender;
     satisfy statusDeclaration  by collaboration.officium.interpreter;
     satisfy quotedDeclaration  by collaboration.officium.interpreter;
     satisfy missingDeclaration  by collaboration.officium.interpreter;
+    satisfy missingDeclaration  by collaboration.officium.tracker;
     satisfy noInference  by collaboration.officium.interpreter;
-    satisfy noAuthorityFromMail  by collaboration.officium.interpreter;
+    satisfy noAuthorityFromMail  by collaboration.officium;
     satisfy canonicalOrder  by collaboration.officium.tracker;
     satisfy requestPerAssignee  by collaboration.officium.tracker;
     satisfy excludedAssignees  by collaboration.officium.tracker;
@@ -206,10 +235,16 @@ package OfficiumStructure {
     satisfy senderBinding  by collaboration.officium.sender;
     satisfy idempotentSend  by collaboration.officium.sender;
     satisfy transientFailure  by collaboration.officium.sender;
+    satisfy transientFailure  by collaboration.stalwart;
     satisfy separateDeliveryState  by collaboration.officium.sender;
+    satisfy separateDeliveryState  by collaboration.officium.tracker;
     satisfy boundedSendRate  by collaboration.officium.sender;
     satisfy originalPreservation  by collaboration.stalwart;
     satisfy boundedMessageSize  by collaboration.stalwart;
     satisfy closedRelay  by collaboration.stalwart;
     satisfy trialRecord  by collaboration.operator;
+    satisfy requestMatching  by collaboration.officium.tracker;
+    satisfy archiveCopy  by collaboration.agents;
+    satisfy finalOutcome  by collaboration.agents;
+    satisfy errorReporting  by collaboration.officium.administration;
 }

@@ -1,6 +1,6 @@
 """Replay mail scenarios against the request transitions defined in the model.
 
-The toolkit does not execute behavior, so EvaluateTask and EvaluateMail from
+The toolkit does not execute behavior, so DeriveHistories and EvaluateMail from
 docs/sysml/messages.sysml are implemented here. Review both when changing either.
 """
 
@@ -19,10 +19,16 @@ TRIGGERS = {"Accepted": "AssigneeAccepted", "Done": "AssigneeDone"}
 PENDING, ACCEPTED, DONE = "requestPending", "requestAccepted", "requestDone"
 
 
-def read_transitions(directory=MODELS):
-    """Return {(source state, trigger): target state} of RequestLifecycle."""
+def read_lifecycle(directory=MODELS):
+    """Return the initial state and {(source state, trigger): target state} of RequestLifecycle."""
     model = Model(directory)
     [lifecycle] = [e for e in model.of_type("StateDefinition") if e["declaredName"] == "RequestLifecycle"]
+    [initial] = [
+        model.get(subsetting["referencedFeature"])["declaredName"]
+        for succession in model.direct(lifecycle, "SuccessionAsUsage")
+        for subsetting in model.owned(succession, "ReferenceSubsetting")
+        if model.get(subsetting["referencedFeature"]).get("declaredName")
+    ]
     transitions = {}
     for transition in model.direct(lifecycle, "TransitionUsage"):
         relations = [model.elements[r["@id"]] for r in transition["ownedRelationship"]]
@@ -35,7 +41,7 @@ def read_transitions(directory=MODELS):
         if key in transitions:
             raise ValueError(f"More than one transition for {key}")
         transitions[key] = target["declaredName"]
-    return transitions
+    return initial, transitions
 
 
 def overall_status(statuses):
@@ -47,11 +53,10 @@ def overall_status(statuses):
 
 
 def merge_copies(collected):
+    """Keep the earliest copy of each mail. Its content breaks a tie."""
     merged = {}
-    for mail in collected:
-        known = merged.get(mail["id"])
-        if known is None or mail["receivedAt"] < known["receivedAt"]:
-            merged[mail["id"]] = mail
+    for mail in sorted(collected, key=lambda m: (m["receivedAt"], json.dumps(m, sort_keys=True))):
+        merged.setdefault(mail["id"], mail)
     return merged
 
 
@@ -80,69 +85,80 @@ def order_mail(mails):
 MISSING = object()
 
 
-def follow_references(mail, requests, known):
-    """Return the requests containing the nearest mail replied to.
+def find_nearest(mail, requests, mails):
+    """Follow references breadth-first, nearest mail first, to the first mail of any given request.
 
-    Skip known mail outside these requests. Stop at mail that is not collected yet.
+    Skip other collected mail and continue with its references. Stop at mail that is not collected.
     """
-    for reference in reversed(mail.get("repliesTo", [])):
-        if reference not in known:
+    queue = list(reversed(mail.get("repliesTo", [])))
+    visited = {mail["id"]}
+    for reference in queue:
+        if reference in visited:
+            continue
+        visited.add(reference)
+        for request in requests:
+            if reference in (request["openedBy"], *request["matched"]):
+                return request
+        if reference not in mails:
             return MISSING
-        found = [r for r in requests if reference in r["thread"]]
-        if found:
-            return found
-    return []
+        queue.extend(reversed(mails[reference].get("repliesTo", [])))
+    return None
 
 
-def evaluate_pending(mail, requests, known, agents):
+def evaluate_pending(mail, requests, mails, agents, initial):
     outcomes = set()
     opened = []
     for recipient in dict.fromkeys(mail["to"]):
         if recipient not in agents or recipient in (mail["sender"], ARCHIVE):
             continue
         pair = {mail["sender"], recipient}
-        related = follow_references(mail, [r for r in requests if {r["requester"], r["assignee"]} == pair], known)
-        if related is MISSING:
+        nearest = find_nearest(mail, [r for r in requests if {r["requester"], r["assignee"]} == pair], mails)
+        if nearest is MISSING:
             outcomes.add("waiting_for_request")
-        elif any(r["status"] != DONE for r in related):
+        elif nearest and nearest["status"] != DONE:
             outcomes.add("inquiry")
-            for request in related:
-                request["thread"].add(mail["id"])
         else:
             outcomes.add("opened")
             opened.append({
                 "openedBy": mail["id"],
                 "requester": mail["sender"],
                 "assignee": recipient,
-                "status": PENDING,
+                "status": initial,
                 "changedBy": [],
-                "thread": {mail["id"]},
+                "matched": [],
             })
     requests.extend(opened)
     return sorted(outcomes) or ["no_assignee"]
 
 
-def evaluate_reply(mail, requests, known, transitions):
-    assigned = [r for r in requests if r["assignee"] == mail["sender"]]
-    created = [r for r in requests if r["requester"] == mail["sender"]]
+def match_reply(mail, requests, mails):
+    """Return the request the sender may change, or the outcome if there is none."""
+    sender, recipients = mail["sender"], mail["to"]
+    reported = [r for r in requests if r["assignee"] == sender and r["requester"] in recipients]
     if mail.get("repliesTo"):
-        matches = follow_references(mail, assigned, known)
-        own = follow_references(mail, created, known)
-        if matches is MISSING:
-            matches = []
-        if own is MISSING:
-            own = []
-    else:
-        matches = [r for r in assigned if r["status"] != DONE and r["requester"] in mail["to"]]
-        own = [] if assigned else created
-    if len(matches) > 1:
-        return ["ambiguous_request"]
-    if not matches:
-        for request in own:
-            request["thread"].add(mail["id"])
-        return ["recorded"] if own else ["waiting_for_request"]
-    [request] = matches
-    request["thread"].add(mail["id"])
+        request = find_nearest(mail, reported, mails)
+        if request and request is not MISSING:
+            return request
+        nearest = find_nearest(mail, [r for r in requests if sender in (r["requester"], r["assignee"])], mails)
+        if nearest is None or nearest is MISSING:
+            return "waiting_for_request"
+        if nearest["requester"] == sender:
+            return "recorded"
+        return "waiting_for_request" if request is MISSING else nearest
+    candidates = [r for r in reported if r["status"] != DONE]
+    if len(candidates) > 1:
+        return "ambiguous_request"
+    if candidates:
+        return candidates[0]
+    own = [r for r in requests if r["requester"] == sender and r["assignee"] in recipients]
+    return "recorded" if own else "waiting_for_request"
+
+
+def evaluate_reply(mail, requests, mails, transitions):
+    request = match_reply(mail, requests, mails)
+    if isinstance(request, str):
+        return [request]
+    request["matched"].append(mail["id"])
     target = transitions.get((request["status"], TRIGGERS[mail["declaration"]]))
     if target is None:
         return ["recorded"]
@@ -151,36 +167,38 @@ def evaluate_reply(mail, requests, known, transitions):
     return ["changed"]
 
 
-def evaluate_mail(mail, requests, known, agents, transitions):
-    declaration = mail.get("declaration")
-    if declaration is None:
+def evaluate_mail(mail, tasks, mails, agents, lifecycle):
+    initial, transitions = lifecycle
+    if mail.get("deliveryNotice"):
+        return ["notice"]
+    if not mail.get("taskId"):
+        return ["missing_task_id"]
+    if not mail.get("declaration"):
         return ["quoted_only" if mail.get("quotedDeclaration") else "missing_status"]
-    if declaration == "Pending":
-        return evaluate_pending(mail, requests, known, agents)
-    return evaluate_reply(mail, requests, known, transitions)
+    requests = tasks.setdefault(mail["taskId"], [])
+    if mail["declaration"] == "Pending":
+        return evaluate_pending(mail, requests, mails, agents, initial)
+    return evaluate_reply(mail, requests, mails, transitions)
 
 
-def evaluate(collected, agents, transitions):
-    """Derive requests, task status and the outcome of each mail."""
+def evaluate(collected, agents, lifecycle):
+    """Derive requests, task status and the outcome of each mail from all collected mail."""
     outcomes = {}
-    tasks = {}
-    for id, mail in merge_copies(collected).items():
-        if mail.get("deliveryNotice"):
-            outcomes[id] = ["notice"]
-        elif mail["sender"] not in agents or not mail.get("authenticated", True):
-            outcomes[id] = ["rejected"]
-        elif not mail.get("taskId"):
-            outcomes[id] = ["missing_task_id"]
+    accepted = []
+    for mail in collected:
+        if mail.get("deliveryNotice") or (mail["sender"] in agents and mail.get("authenticated", True)):
+            accepted.append(mail)
         else:
-            tasks.setdefault(mail["taskId"], {})[id] = mail
+            outcomes[mail["id"]] = ["rejected"]
+    mails = merge_copies(accepted)
+    tasks = {}
+    for mail in order_mail(mails):
+        outcomes[mail["id"]] = evaluate_mail(mail, tasks, mails, agents, lifecycle)
     result = {}
-    for task, mails in tasks.items():
-        requests = []
-        for mail in order_mail(mails):
-            outcomes[mail["id"]] = evaluate_mail(mail, requests, mails, agents, transitions)
+    for task, requests in tasks.items():
         if requests:
             for request in requests:
-                del request["thread"]
+                del request["matched"]
             requests.sort(key=lambda r: (r["openedBy"], r["assignee"]))
             result[task] = {"status": overall_status([r["status"] for r in requests]), "requests": requests}
     return {"tasks": result, "outcomes": outcomes}
@@ -204,7 +222,7 @@ def collection_orders(mails):
         yield generator.sample(mails, len(mails))
 
 
-def check_scenario(scenario, transitions):
+def check_scenario(scenario, lifecycle):
     """Return problems found while collecting the mail in different orders."""
     agents = set(scenario["agents"])
     expected = scenario["expected"]
@@ -215,7 +233,7 @@ def check_scenario(scenario, transitions):
         copies = [dict(mail, receivedAt=mail["receivedAt"] + 1000) for mail in order]
         done = set()
         for count in range(1, len(order) + 1):
-            result = evaluate(copies[:count] + list(order[:count]), agents, transitions)
+            result = evaluate(copies[:count] + list(order[:count]), agents, lifecycle)
             reopened = reopened or not done <= done_requests(result)
             done = done_requests(result)
         if result != expected:
@@ -228,11 +246,11 @@ def check_scenario(scenario, transitions):
 
 
 def main():
-    transitions = read_transitions()
+    lifecycle = read_lifecycle()
     failed = False
     paths = sorted(SCENARIOS.glob("*.json"))
     for path in paths:
-        for problem in check_scenario(json.loads(Path(path).read_text()), transitions):
+        for problem in check_scenario(json.loads(path.read_text()), lifecycle):
             print(f"{path.name}: {problem}", file=sys.stderr)
             failed = True
     if failed or not paths:
