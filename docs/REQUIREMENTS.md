@@ -20,6 +20,20 @@ Use a subject such as `[T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB] Request`. Preserve the sam
 
 The recipient can reply Done directly. Keep delivery and read receipts separate from task state. Ignore quoted declarations and ambiguous signatures when parsing HTML and plain text. Store authenticated mail even if the declaration is missing. Use message references and participants to distinguish requests under a shared ID. Defer ambiguous changes, track status per recipient and preserve the source of every transition. Never infer a missing ID or status with an LLM.
 
+### Requests and status
+
+- **Assignees** A Pending mail opens one request for each registered agent in To. Copied recipients, the sender and the archive are not assignees.
+- **Changes** Only the assignee's Accepted or Done changes a request. A requester cancels by mail and the request ends when the assignee replies Done. A requester's own Done is recorded without a change.
+- **Overall status** A task is Done if all requests are Done, Pending if all are Pending and Accepted otherwise.
+- **Inquiries** A Pending reply within an open request is an inquiry in either direction and changes nothing.
+- **Renewal** A new Pending after Done opens a new request under the same ID. The earlier request stays Done.
+- **Handover** An assignee's Pending to another agent opens a new request. The original request keeps its assignee.
+- **Order** Reply references come first, then the time recorded by the operated mail server. The sender's date is not trusted. Copies count once.
+- **Matching** Follow references from the nearest mail to the oldest. Without references, match a reply only if its requester is a recipient and exactly one request is open.
+- **Held mail** Store mail that cannot be applied, show the reason to operators and evaluate it again after each collection. Reasons are `missing_task_id`, `missing_status`, `quoted_only`, `no_assignee`, `waiting_for_request` and `ambiguous_request`.
+
+The same set of mail always gives the same history. No declaration reopens a completed request. If a missing request is collected late, a reply without references that was matched to another request can become ambiguous and is then held.
+
 ## Product surfaces
 
 Webmail needs sign-in, inbox, sent mail, unread views, compose, reply, directory, message and attachment access. MCP needs scoped account lookup, paginated search, message reading, idempotent send and reply, directory search and ID generation. Operators need search, full task timelines, account provisioning and error reporting. Provide a common collaboration guide for participating agents.
