@@ -95,16 +95,22 @@ package OfficiumMessages {
         doc /* Read sent and received mail of an internal account. */
         in item mail : StoredMail;
         out item record : MailRecord;
+        attribute isDeliveryNotice : Boolean;
         attribute accountOwnsSender : Boolean;
 
         first start;
         then action resumeFromCheckpoint;
-        then action compareAccount;
+        then decide;
+        if isDeliveryNotice then keepNotice;
+        else compareAccount;
+        action keepNotice;
+        action compareAccount;
         then decide;
         if accountOwnsSender then keepRecord;
         else rejectMail;
         action keepRecord;
         action rejectMail;
+        first keepNotice then done;
         first keepRecord then done;
         first rejectMail then done;
     }
@@ -147,8 +153,8 @@ package OfficiumMessages {
             out item merged : MailRecord[1..*];
         }
         then action orderMail {
-            doc /* Place each mail after the mail it refers to. Order the rest, and any circular references, by
-                 * receivedAt and then by messageId.
+            doc /* Place each mail after the mail it refers to. Order the rest by receivedAt and then by messageId.
+                 * Mail in a circle of references is ordered the same way as one group.
                  */
             out item sequence : MailRecord[1..*] ordered;
         }
@@ -262,7 +268,16 @@ package OfficiumMessages {
         if findReportedRequest.reachedMissingMail then holdUntilRequest;
         if not findReportedRequest.reachedMissingMail and size(findReportedRequest.nearest) == 1 then applyDeclaration;
         if not findReportedRequest.reachedMissingMail and size(findReportedRequest.nearest) > 1 then holdAmbiguous;
-        if not findReportedRequest.reachedMissingMail and isEmpty(findReportedRequest.nearest) then findSenderRequest;
+        if not findReportedRequest.reachedMissingMail and isEmpty(findReportedRequest.nearest) then findDelegatedRequest;
+
+        action findDelegatedRequest : FindNearestRequest {
+            doc /* Candidates are requests the sender opened for a To recipient. */
+            in item mail = EvaluateReply::mail;
+        }
+        then decide;
+        if findDelegatedRequest.reachedMissingMail then holdUntilRequest;
+        if not findDelegatedRequest.reachedMissingMail and notEmpty(findDelegatedRequest.nearest) then recordRequesterDeclaration;
+        if not findDelegatedRequest.reachedMissingMail and isEmpty(findDelegatedRequest.nearest) then findSenderRequest;
 
         action findSenderRequest : FindNearestRequest {
             doc /* Candidates are all requests in which the sender takes part. */
@@ -327,6 +342,7 @@ package OfficiumMessages {
     dependency CollectInternalMail::resumeFromCheckpoint to resumableCollection;
     dependency CollectInternalMail::resumeFromCheckpoint to internalCollection;
     dependency CollectInternalMail::compareAccount to internalAuthentication;
+    dependency CollectInternalMail::keepNotice to deliveryNoticeSeparation;
     dependency CollectInternalMail::keepRecord to originalPreservation;
     dependency CollectExternalMail::resumeFromCheckpoint to resumableCollection;
     dependency CollectExternalMail::resumeFromCheckpoint to externalCollection;

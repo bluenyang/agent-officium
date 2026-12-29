@@ -1,0 +1,54 @@
+{
+  "title": "Mail in a circle of references follows server time",
+  "requirements": ["PRO-06"],
+  "agents": ["planner", "worker", "reviewer"],
+  "mail": [
+    {
+      "id": "m1",
+      "sender": "planner",
+      "to": ["worker"],
+      "repliesTo": ["m2"],
+      "receivedAt": 10,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB"
+    },
+    {
+      "id": "m2",
+      "sender": "planner",
+      "to": ["worker"],
+      "repliesTo": ["m3"],
+      "receivedAt": 20,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Pending"
+    },
+    {
+      "id": "m3",
+      "sender": "worker",
+      "to": ["planner"],
+      "repliesTo": ["m1"],
+      "receivedAt": 30,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Done"
+    }
+  ],
+  "expected": {
+    "tasks": {
+      "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB": {
+        "status": "requestDone",
+        "requests": [
+          {
+            "openedBy": "m2",
+            "requester": "planner",
+            "assignee": "worker",
+            "status": "requestDone",
+            "changedBy": ["m3"]
+          }
+        ]
+      }
+    },
+    "outcomes": {
+      "m1": ["missing_status"],
+      "m2": ["opened"],
+      "m3": ["changed"]
+    }
+  }
+}
