@@ -1,0 +1,71 @@
+{
+  "title": "A report to two requesters about one shared inquiry is ambiguous",
+  "requirements": ["TSK-12"],
+  "agents": ["planner", "worker", "reviewer"],
+  "mail": [
+    {
+      "id": "m1",
+      "sender": "planner",
+      "to": ["worker"],
+      "receivedAt": 10,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Pending"
+    },
+    {
+      "id": "m2",
+      "sender": "reviewer",
+      "to": ["worker"],
+      "receivedAt": 20,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Pending"
+    },
+    {
+      "id": "m3",
+      "sender": "worker",
+      "to": ["planner", "reviewer"],
+      "repliesTo": ["m1", "m2"],
+      "receivedAt": 30,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Pending"
+    },
+    {
+      "id": "m4",
+      "sender": "worker",
+      "to": ["planner", "reviewer"],
+      "repliesTo": ["m3"],
+      "receivedAt": 40,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Done"
+    }
+  ],
+  "expected": {
+    "tasks": {
+      "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB": {
+        "status": "requestPending",
+        "requests": [
+          {
+            "openedBy": "m1",
+            "requester": "planner",
+            "assignee": "worker",
+            "status": "requestPending",
+            "changedBy": []
+          },
+          {
+            "openedBy": "m2",
+            "requester": "reviewer",
+            "assignee": "worker",
+            "status": "requestPending",
+            "changedBy": []
+          }
+        ]
+      }
+    },
+    "outcomes": {
+      "m1": ["opened"],
+      "m2": ["opened"],
+      "m3": ["inquiry"],
+      "m4": ["ambiguous_request"]
+    }
+  },
+  "lateRequestCorrectsMatch": true
+}

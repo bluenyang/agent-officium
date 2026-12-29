@@ -60,6 +60,21 @@ def merge_copies(collected):
     return merged
 
 
+def first_cycle(waiting):
+    """Return the mail in circular references that waits only for mail in the same circle."""
+
+    def reach(start):
+        reached, queue = set(), [start]
+        for id in queue:
+            new = waiting[id] - reached
+            reached |= new
+            queue.extend(new)
+        return reached
+
+    reachable = {id: reach(id) for id in waiting}
+    return [id for id in waiting if all(id in reachable[other] for other in reachable[id])]
+
+
 def order_mail(mails):
     """Place replies after the mail they refer to, then use server time and ID."""
     waiting = {id: {ref for ref in mail.get("repliesTo", []) if ref in mails and ref != id} for id, mail in mails.items()}
@@ -68,7 +83,7 @@ def order_mail(mails):
     ordered = []
     while waiting:
         if not ready:  # Forged circular references fall back to server time.
-            ready = [min((mails[id]["receivedAt"], id) for id in waiting)]
+            ready = [min((mails[id]["receivedAt"], id) for id in first_cycle(waiting))]
         _, current = heapq.heappop(ready)
         if current not in waiting:
             continue
@@ -86,7 +101,7 @@ MISSING = object()
 
 
 def find_nearest(mail, requests, mails):
-    """Follow references breadth-first, nearest mail first, to the first mail of any given request.
+    """Follow references breadth-first, nearest mail first, to the first mail linked to given requests.
 
     Skip other collected mail and continue with its references. Stop at mail that is not collected.
     """
@@ -96,13 +111,13 @@ def find_nearest(mail, requests, mails):
         if reference in visited:
             continue
         visited.add(reference)
-        for request in requests:
-            if reference in (request["openedBy"], *request["matched"]):
-                return request
+        found = [request for request in requests if reference in request["linked"]]
+        if found:
+            return found
         if reference not in mails:
             return MISSING
         queue.extend(reversed(mails[reference].get("repliesTo", [])))
-    return None
+    return []
 
 
 def evaluate_pending(mail, requests, mails, agents, initial):
@@ -115,8 +130,12 @@ def evaluate_pending(mail, requests, mails, agents, initial):
         nearest = find_nearest(mail, [r for r in requests if {r["requester"], r["assignee"]} == pair], mails)
         if nearest is MISSING:
             outcomes.add("waiting_for_request")
-        elif nearest and nearest["status"] != DONE:
+            continue
+        active = [request for request in nearest if request["status"] != DONE]
+        if active:
             outcomes.add("inquiry")
+            for request in active:
+                request["linked"].append(mail["id"])
         else:
             outcomes.add("opened")
             opened.append({
@@ -125,40 +144,38 @@ def evaluate_pending(mail, requests, mails, agents, initial):
                 "assignee": recipient,
                 "status": initial,
                 "changedBy": [],
-                "matched": [],
+                "linked": [mail["id"]],
             })
     requests.extend(opened)
     return sorted(outcomes) or ["no_assignee"]
 
 
 def match_reply(mail, requests, mails):
-    """Return the request the sender may change, or the outcome if there is none."""
+    """Return requests assigned to the sender and requests the sender opened that the mail concerns."""
     sender, recipients = mail["sender"], mail["to"]
     reported = [r for r in requests if r["assignee"] == sender and r["requester"] in recipients]
-    if mail.get("repliesTo"):
-        request = find_nearest(mail, reported, mails)
-        if request and request is not MISSING:
-            return request
-        nearest = find_nearest(mail, [r for r in requests if sender in (r["requester"], r["assignee"])], mails)
-        if nearest is None or nearest is MISSING:
-            return "waiting_for_request"
-        if nearest["requester"] == sender:
-            return "recorded"
-        return "waiting_for_request" if request is MISSING else nearest
-    candidates = [r for r in reported if r["status"] != DONE]
-    if len(candidates) > 1:
-        return "ambiguous_request"
-    if candidates:
-        return candidates[0]
-    own = [r for r in requests if r["requester"] == sender and r["assignee"] in recipients]
-    return "recorded" if own else "waiting_for_request"
+    if not mail.get("repliesTo"):
+        own = [r for r in requests if r["requester"] == sender and r["assignee"] in recipients]
+        return [r for r in reported if r["status"] != DONE], own
+    nearest = find_nearest(mail, reported, mails)
+    if nearest is MISSING:
+        return [], []
+    if nearest:
+        return nearest, []
+    nearest = find_nearest(mail, [r for r in requests if sender in (r["requester"], r["assignee"])], mails)
+    return [r for r in nearest if r["assignee"] == sender], [r for r in nearest if r["requester"] == sender]
 
 
 def evaluate_reply(mail, requests, mails, transitions):
-    request = match_reply(mail, requests, mails)
-    if isinstance(request, str):
-        return [request]
-    request["matched"].append(mail["id"])
+    assigned, own = match_reply(mail, requests, mails)
+    if len(assigned) > 1:
+        return ["ambiguous_request"]
+    if not assigned:
+        if len(own) == 1:
+            own[0]["linked"].append(mail["id"])
+        return ["recorded"] if own else ["waiting_for_request"]
+    [request] = assigned
+    request["linked"].append(mail["id"])
     target = transitions.get((request["status"], TRIGGERS[mail["declaration"]]))
     if target is None:
         return ["recorded"]
@@ -169,8 +186,6 @@ def evaluate_reply(mail, requests, mails, transitions):
 
 def evaluate_mail(mail, tasks, mails, agents, lifecycle):
     initial, transitions = lifecycle
-    if mail.get("deliveryNotice"):
-        return ["notice"]
     if not mail.get("taskId"):
         return ["missing_task_id"]
     if not mail.get("declaration"):
@@ -186,7 +201,9 @@ def evaluate(collected, agents, lifecycle):
     outcomes = {}
     accepted = []
     for mail in collected:
-        if mail.get("deliveryNotice") or (mail["sender"] in agents and mail.get("authenticated", True)):
+        if mail.get("deliveryNotice"):
+            outcomes[mail["id"]] = ["notice"]
+        elif mail["sender"] in agents and mail.get("authenticated", True):
             accepted.append(mail)
         else:
             outcomes[mail["id"]] = ["rejected"]
@@ -198,7 +215,7 @@ def evaluate(collected, agents, lifecycle):
     for task, requests in tasks.items():
         if requests:
             for request in requests:
-                del request["matched"]
+                del request["linked"]
             requests.sort(key=lambda r: (r["openedBy"], r["assignee"]))
             result[task] = {"status": overall_status([r["status"] for r in requests]), "requests": requests}
     return {"tasks": result, "outcomes": outcomes}

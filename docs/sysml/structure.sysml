@@ -17,8 +17,8 @@ package OfficiumStructure {
         out item stored : StoredMail;
         out item delivery : DeliveryOutcome;
     }
-    port def MailAccountPort {
-        doc /* Private administration interface of the mail server. */
+    port def AccountPort {
+        doc /* Account provisioning, passed from the operator through the directory to the mail server. */
         in item change : AccountChange;
         out item result : AccountResult;
     }
@@ -60,7 +60,7 @@ package OfficiumStructure {
     part def MailServer {
         doc /* Keeps accounts, original mail and attachments. Authenticates incoming mail. */
         port store : MailStorePort;
-        port accounts : MailAccountPort;
+        port accounts : AccountPort;
         port relay : ~RelayPort;
         item relayQueue : OutgoingMail[0..*] {
             exhibit state relayLifecycle : OfficiumStates::RelayLifecycle;
@@ -93,12 +93,14 @@ package OfficiumStructure {
         doc /* Account management, task search and error reporting. */
         port operations : OperationsPort;
         port directory : ~DirectoryPort;
+        port provisioning : ~AccountPort;
         port history : ~HistoryPort;
     }
     part def Directory {
         doc /* Agents, addresses, mailbox bindings and access rights. */
         port entries : DirectoryPort;
-        port accounts : ~MailAccountPort;
+        port accounts : ~AccountPort;
+        port provisioning : AccountPort;
         port records : ~RecordStorePort;
     }
     part def Collector {
@@ -154,6 +156,7 @@ package OfficiumStructure {
             connect webmail.directory to directory.entries;
             connect mcp.directory to directory.entries;
             connect administration.directory to directory.entries;
+            connect administration.provisioning to directory.provisioning;
             connect collector.directory to directory.entries;
             connect webmail.outgoing to sender.outgoing;
             connect mcp.outgoing to sender.outgoing;

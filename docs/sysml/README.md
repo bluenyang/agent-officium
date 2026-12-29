@@ -23,6 +23,7 @@ Run `bash script/tools.sh` once to install the pinned toolkit and standard libra
 | `bash script/model.sh` | Format and strict validation. Included in `pnpm check`. |
 | `python3 -B -m unittest discover -s test/model` | Trace links, mail scenarios and injected faults. Included in `pnpm test`. |
 | `python3 -B test/model/trace.py --table` | Print requirements with their parts and cases. |
+| `python3 -B test/model/trace.py --record` | Record intended link changes in `test/fixtures/model/links.json`. Review the difference. |
 | `bash script/model-pilot.sh` | Validate with the OMG reference implementation. Needs Docker and downloads about 130 MB. Run before merging model changes. |
 
 The toolkit does not execute behavior. [replay.py](../../test/model/replay.py) reads the request transitions from the model and implements the evaluation steps of `messages.sysml` separately. Compare both in review. [Scenarios](../../test/fixtures/model/scenarios/) list mail and the expected result.

@@ -147,7 +147,7 @@ package OfficiumRequirements {
         doc /* No later or older declaration moves a request out of Done. */
     }
     requirement <'TSK-10'> reproducibleHistory {
-        doc /* The same set of mail produces the same history for any collection order, duplicate collection or restart. Mail or an earlier copy collected late can correct a match made without references. */
+        doc /* The same set of mail produces the same history for any collection order, duplicate collection or restart. Missing mail or an earlier copy collected late can correct the history. */
     }
     requirement <'TSK-11'> earlyReply {
         doc /* Held mail is evaluated again after each collection, so a reply collected before its request takes effect later. */
