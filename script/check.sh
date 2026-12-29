@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+root=$PWD
 export PATH="$PWD/node_modules/.bin:$PWD/.loctx/bin:$PATH"
 
 if [[ ${1:-} == --staged ]]; then
@@ -11,9 +12,11 @@ if [[ ${1:-} == --staged ]]; then
   web=()
   format=()
   check_go=false
+  check_model=false
   while IFS= read -r -d '' file; do
     case "$file" in
       apps/server/*.go|apps/server/go.mod|apps/server/go.sum|.golangci.yml) check_go=true ;;
+      docs/sysml/*.sysml) check_model=true ;;
     esac
     [[ -f $snapshot/$file ]] || continue
     case "$file" in
@@ -25,11 +28,13 @@ if [[ ${1:-} == --staged ]]; then
   cd "$snapshot"
   if (( ${#web[@]} )); then oxlint "${web[@]}"; fi
   if (( ${#format[@]} )); then oxfmt --check "${format[@]}"; fi
+  if "$check_model"; then bash "$root/script/model.sh" "$snapshot/docs/sysml"; fi
   if ! "$check_go"; then exit 0; fi
 else
   oxlint apps/web script test
   oxfmt --check .
   pnpm --dir apps/web typecheck
+  bash script/model.sh
 fi
 
 cd apps/server
