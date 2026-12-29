@@ -1,8 +1,15 @@
 {
-  "title": "A rejected copy with an earlier time does not replace the authenticated mail",
-  "requirements": ["CAP-06", "CAP-09"],
+  "title": "A rejected copy or delivery notice with the same identifier does not replace authenticated mail",
+  "requirements": ["CAP-06", "CAP-07", "CAP-09"],
   "agents": ["planner", "worker", "reviewer"],
   "mail": [
+    {
+      "id": "m1",
+      "sender": "mailer-daemon",
+      "to": ["planner"],
+      "receivedAt": 3,
+      "deliveryNotice": true
+    },
     {
       "id": "m1",
       "sender": "planner",

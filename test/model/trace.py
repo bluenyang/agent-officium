@@ -10,26 +10,17 @@ from model_json import MODELS, ROOT, Model
 IDENTIFIER = re.compile(r"(ACC|CAP|PRO|TSK|DLV)-\d\d")
 CASE = re.compile(r"(AT|MV)-\d\d")
 TRIALS = {"AT-11", "AT-12"}
-# Other cases may cover the same requirement, so a link missing here would otherwise go unnoticed.
-ACCEPTANCE_LINKS = {
-    "AT-01": {"ACC-01"},
-    "AT-02": {"CAP-02", "CAP-08"},
-    "AT-03": {"CAP-05", "CAP-06"},
-    "AT-04": {"PRO-01", "PRO-02", "TSK-01"},
-    "AT-05": {"TSK-03", "TSK-13"},
-    "AT-06": {"CAP-08", "PRO-03", "PRO-04"},
-    "AT-07": {"CAP-09", "CAP-10", "TSK-09", "TSK-10"},
-    "AT-08": {"ACC-05", "ACC-06"},
-    "AT-09": {"TSK-05"},
-    "AT-10": {"DLV-01", "DLV-02"},
-    "AT-11": {"CAP-01", "CAP-02", "CAP-15"},
-    "AT-12": {"ACC-12", "PRO-08"},
-}
+# Several parts or cases may cover one requirement, so the recorded links reveal a single missing one.
+LINKS = ROOT / "test/fixtures/model/links.json"
 
 
 def acceptance_table():
     text = (ROOT / "docs/REQUIREMENTS.md").read_text()
     return dict(re.findall(r"^\| (AT-\d\d) \| (.+?) \|$", text, re.M))
+
+
+def read_links(rows):
+    return {identifier: sorted(row["parts"]) + sorted(row["cases"]) for identifier, row in sorted(rows.items())}
 
 
 def trace(directory=MODELS, scenarios=ROOT / "test/fixtures/model/scenarios"):
@@ -85,14 +76,19 @@ def trace(directory=MODELS, scenarios=ROOT / "test/fixtures/model/scenarios"):
                 linked.add(requirement)
         if not linked:
             problems.append(f"{identifier} verifies no requirement")
-        for requirement in sorted(ACCEPTANCE_LINKS.get(identifier, set()) - linked):
-            problems.append(f"{identifier} no longer verifies {requirement}")
 
     for identifier, row in rows.items():
         if not row["parts"]:
             problems.append(f"{identifier} has no responsible part")
         if not row["cases"]:
             problems.append(f"{identifier} has no verification case")
+
+    links = read_links(rows)
+    recorded = json.loads(LINKS.read_text())
+    for identifier in sorted(recorded.keys() | links.keys()):
+        before, after = set(recorded.get(identifier, [])), set(links.get(identifier, []))
+        problems += [f"{identifier} lost its link to {name}" for name in sorted(before - after)]
+        problems += [f"{identifier} has an unrecorded link to {name}" for name in sorted(after - before)]
 
     expected = acceptance_table()
     if len(expected) != 12:
@@ -118,6 +114,10 @@ def main():
         print("| Requirement | Condition | Responsible | Verified by |\n| --- | --- | --- | --- |")
         for identifier, row in sorted(rows.items()):
             print(f"| {identifier} | {row['text']} | {', '.join(row['parts'])} | {', '.join(row['cases'])} |")
+    if sys.argv[1:] == ["--record"]:
+        LINKS.write_text(json.dumps(read_links(rows), indent=2) + "\n")
+        print("Recorded links. Review the difference.")
+        return
     for problem in problems:
         print(problem, file=sys.stderr)
     if problems:

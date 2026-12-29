@@ -1,0 +1,116 @@
+{
+  "title": "A reply follows the nearest inquiry or requester declaration",
+  "requirements": ["TSK-06", "TSK-15", "TSK-18"],
+  "agents": ["planner", "worker", "reviewer"],
+  "mail": [
+    {
+      "id": "m1",
+      "sender": "planner",
+      "to": ["worker"],
+      "receivedAt": 10,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Pending"
+    },
+    {
+      "id": "m2",
+      "sender": "planner",
+      "to": ["worker"],
+      "receivedAt": 20,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Pending"
+    },
+    {
+      "id": "m3",
+      "sender": "worker",
+      "to": ["planner"],
+      "repliesTo": ["m2"],
+      "receivedAt": 30,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Done"
+    },
+    {
+      "id": "m4",
+      "sender": "worker",
+      "to": ["planner"],
+      "repliesTo": ["m1"],
+      "receivedAt": 40,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Pending"
+    },
+    {
+      "id": "m5",
+      "sender": "worker",
+      "to": ["planner"],
+      "repliesTo": ["m3", "m4"],
+      "receivedAt": 50,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Done"
+    },
+    {
+      "id": "m6",
+      "sender": "planner",
+      "to": ["worker"],
+      "receivedAt": 60,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Pending"
+    },
+    {
+      "id": "m7",
+      "sender": "planner",
+      "to": ["worker"],
+      "repliesTo": ["m6"],
+      "receivedAt": 70,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Done"
+    },
+    {
+      "id": "m8",
+      "sender": "worker",
+      "to": ["planner"],
+      "repliesTo": ["m5", "m7"],
+      "receivedAt": 80,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Done"
+    }
+  ],
+  "expected": {
+    "tasks": {
+      "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB": {
+        "status": "requestDone",
+        "requests": [
+          {
+            "openedBy": "m1",
+            "requester": "planner",
+            "assignee": "worker",
+            "status": "requestDone",
+            "changedBy": ["m5"]
+          },
+          {
+            "openedBy": "m2",
+            "requester": "planner",
+            "assignee": "worker",
+            "status": "requestDone",
+            "changedBy": ["m3"]
+          },
+          {
+            "openedBy": "m6",
+            "requester": "planner",
+            "assignee": "worker",
+            "status": "requestDone",
+            "changedBy": ["m8"]
+          }
+        ]
+      }
+    },
+    "outcomes": {
+      "m1": ["opened"],
+      "m2": ["opened"],
+      "m3": ["changed"],
+      "m4": ["inquiry"],
+      "m5": ["changed"],
+      "m6": ["opened"],
+      "m7": ["recorded"],
+      "m8": ["changed"]
+    }
+  }
+}

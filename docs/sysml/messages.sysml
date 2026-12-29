@@ -1,5 +1,6 @@
 package OfficiumMessages {
     private import ScalarValues::*;
+    private import SequenceFunctions::*;
     private import OfficiumRequirements::*;
 
     doc /* Information exchanged and the steps that turn mail into history. */
@@ -31,6 +32,9 @@ package OfficiumMessages {
         attribute copiedAddresses : String[0..*];
         attribute taskId : String[0..1];
         attribute declaration : Declaration[0..1];
+        attribute quotedDeclaration : Declaration[0..1] {
+            doc /* Declaration found only in quoted text. */
+        }
         attribute holdReason : HoldReason[0..1];
     }
     item def StoredMail :> MailRecord {
@@ -74,7 +78,9 @@ package OfficiumMessages {
         item histories : TaskHistory[0..*];
         item checkpoint : CollectionCheckpoint[0..1];
     }
-    item def RecordSet;
+    item def RecordSet {
+        item checkpoint : CollectionCheckpoint[0..1];
+    }
 
     item def AssigneeAccepted;
     item def AssigneeDone;
@@ -130,7 +136,8 @@ package OfficiumMessages {
     }
 
     action def DeriveHistories {
-        doc /* Derive every task history from all verified mail. Repeat after each collection. */
+        doc /* Derive every task history from all verified mail. Delivery notices are kept elsewhere. Repeat after
+             * each collection. */
         in item collected : MailRecord[1..*];
         out item histories : TaskHistory[0..*];
 
@@ -159,22 +166,19 @@ package OfficiumMessages {
     action def EvaluateMail {
         doc /* Evaluate one mail against the requests that earlier mail opened under the same Task ID. */
         in item mail : MailRecord;
-        attribute isDeliveryNotice : Boolean;
-        attribute hasTaskId : Boolean;
-        attribute hasDeclaration : Boolean;
-        attribute quotesDeclaration : Boolean;
-        attribute declaresPending : Boolean;
+        attribute hasTaskId : Boolean = notEmpty(mail.taskId);
+        attribute hasDeclaration : Boolean = notEmpty(mail.declaration);
+        attribute quotesDeclaration : Boolean = notEmpty(mail.quotedDeclaration);
+        attribute declaresPending : Boolean = mail.declaration == Declaration::pendingDeclared;
 
         first start;
         then decide;
-        if isDeliveryNotice then keepNotice;
-        if not isDeliveryNotice and not hasTaskId then holdWithoutTaskId;
-        if not isDeliveryNotice and hasTaskId and not hasDeclaration and quotesDeclaration then holdQuotedDeclaration;
-        if not isDeliveryNotice and hasTaskId and not hasDeclaration and not quotesDeclaration then holdWithoutDeclaration;
-        if not isDeliveryNotice and hasTaskId and hasDeclaration and declaresPending then evaluatePending;
-        if not isDeliveryNotice and hasTaskId and hasDeclaration and not declaresPending then evaluateReply;
+        if not hasTaskId then holdWithoutTaskId;
+        if hasTaskId and not hasDeclaration and quotesDeclaration then holdQuotedDeclaration;
+        if hasTaskId and not hasDeclaration and not quotesDeclaration then holdWithoutDeclaration;
+        if hasTaskId and hasDeclaration and declaresPending then evaluatePending;
+        if hasTaskId and hasDeclaration and not declaresPending then evaluateReply;
 
-        action keepNotice;
         action holdWithoutTaskId;
         action holdQuotedDeclaration;
         action holdWithoutDeclaration;
@@ -185,7 +189,6 @@ package OfficiumMessages {
             in item mail = EvaluateMail::mail;
         }
 
-        first keepNotice then done;
         first holdWithoutTaskId then done;
         first holdQuotedDeclaration then done;
         first holdWithoutDeclaration then done;
@@ -194,14 +197,15 @@ package OfficiumMessages {
     }
 
     action def FindNearestRequest {
-        doc /* Follow references breadth-first from the nearest mail and return the first candidate request found. A
-             * request is found through the mail that opened it or a declaration matched to it. Skip other
-             * collected mail, whatever its Task ID or declaration, and continue with its references. Stop at mail
-             * that is not collected. Rejected mail counts as not collected.
+        doc /* Follow references breadth-first from the nearest mail and return the candidate requests linked to the
+             * first linked mail. Linked mail is the mail that opened a request, its inquiries and declarations
+             * matched to it. Skip other collected mail, whatever its Task ID or declaration, and continue with its
+             * references. Stop at mail that is not collected. Rejected mail and delivery notices count as not
+             * collected.
              */
         in item mail : MailRecord;
         in item candidates : RequestRecord[0..*];
-        out item nearest : RequestRecord[0..1];
+        out item nearest : RequestRecord[0..*];
         out attribute reachedMissingMail : Boolean;
     }
 
@@ -230,7 +234,9 @@ package OfficiumMessages {
                 if not findRequest.reachedMissingMail and findRequest.isOpen then recordInquiry;
                 if not findRequest.reachedMissingMail and not findRequest.isOpen then openRequest;
                 action holdUntilRequest;
-                action recordInquiry;
+                action recordInquiry {
+                    doc /* Link the mail to the open request. */
+                }
                 action openRequest;
             }
         }
@@ -241,7 +247,7 @@ package OfficiumMessages {
     action def EvaluateReply {
         doc /* Evaluate Accepted or Done. */
         in item mail : MailRecord;
-        attribute hasReferences : Boolean;
+        attribute hasReferences : Boolean = notEmpty(mail.repliesTo);
 
         first start;
         then decide;
@@ -251,23 +257,25 @@ package OfficiumMessages {
         action findReportedRequest : FindNearestRequest {
             doc /* Candidates are requests assigned to the sender whose requester is in To. */
             in item mail = EvaluateReply::mail;
-            attribute isFound : Boolean;
         }
         then decide;
-        if findReportedRequest.isFound then applyDeclaration;
-        else findSenderRequest;
+        if findReportedRequest.reachedMissingMail then holdUntilRequest;
+        if not findReportedRequest.reachedMissingMail and size(findReportedRequest.nearest) == 1 then applyDeclaration;
+        if not findReportedRequest.reachedMissingMail and size(findReportedRequest.nearest) > 1 then holdAmbiguous;
+        if not findReportedRequest.reachedMissingMail and isEmpty(findReportedRequest.nearest) then findSenderRequest;
 
         action findSenderRequest : FindNearestRequest {
             doc /* Candidates are all requests in which the sender takes part. */
             in item mail = EvaluateReply::mail;
-            attribute isFound : Boolean;
-            attribute senderIsRequester : Boolean;
+            attribute assignedCount : Natural {
+                doc /* Requests in nearest that are assigned to the sender. */
+            }
         }
         then decide;
-        if findSenderRequest.isFound and findSenderRequest.senderIsRequester then recordRequesterDeclaration;
-        if findSenderRequest.isFound and not findSenderRequest.senderIsRequester and not findReportedRequest.reachedMissingMail then applyDeclaration;
-        if findSenderRequest.isFound and not findSenderRequest.senderIsRequester and findReportedRequest.reachedMissingMail then holdUntilRequest;
-        if not findSenderRequest.isFound then holdUntilRequest;
+        if findSenderRequest.assignedCount == 1 then applyDeclaration;
+        if findSenderRequest.assignedCount > 1 then holdAmbiguous;
+        if findSenderRequest.assignedCount == 0 and notEmpty(findSenderRequest.nearest) then recordRequesterDeclaration;
+        if isEmpty(findSenderRequest.nearest) then holdUntilRequest;
 
         action findOpenRequests {
             doc /* Count open requests assigned to the sender whose requester is in To. */
@@ -281,12 +289,14 @@ package OfficiumMessages {
         if findOpenRequests.matchCount == 0 and not findOpenRequests.senderRequestedRecipient then holdUntilRequest;
 
         action applyDeclaration {
-            doc /* Send the declaration to the RequestLifecycle of the request. Record it unchanged if no transition
+            doc /* Link the mail and send the declaration to the RequestLifecycle of the request. Record it unchanged if no transition
                  * accepts it.
                  */
         }
         action holdAmbiguous;
-        action recordRequesterDeclaration;
+        action recordRequesterDeclaration {
+            doc /* Link the mail if it concerns exactly one request of the sender. */
+        }
         action holdUntilRequest;
 
         first applyDeclaration then done;

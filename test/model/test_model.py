@@ -105,10 +105,14 @@ class TraceTest(ModelTest):
         line = self.line("verification.sysml", "verify", "boundedSendRate")
         self.assert_problem(self.change("verification.sysml", line), "DLV-04 has no verification case")
 
+    def test_missing_shared_responsibility(self):
+        line = self.line("structure.sysml", "satisfy sharedIdentity", "mcp")
+        self.assert_problem(self.change("structure.sysml", line), "ACC-03 lost its link to mcp")
+
     def test_missing_acceptance_link(self):
         links = "verify archiveCopy;\n            verify internalCollection;\n            verify externalCollection;"
         directory = self.change("verification.sysml", links, links.replace("verify externalCollection;", ""))
-        self.assert_problem(directory, "AT-11 no longer verifies CAP-02")
+        self.assert_problem(directory, "CAP-02 lost its link to AT-11")
 
     def test_missing_acceptance_case(self):
         self.assert_problem(self.change("verification.sysml", "<'AT-04'>"), "AT-04 is missing from the model")

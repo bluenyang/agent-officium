@@ -1,0 +1,54 @@
+{
+  "title": "A declaration waits for the mail it refers to",
+  "requirements": ["TSK-11", "TSK-18"],
+  "agents": ["planner", "worker", "reviewer"],
+  "mail": [
+    {
+      "id": "m1",
+      "sender": "worker",
+      "to": ["reviewer"],
+      "receivedAt": 10,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Pending"
+    },
+    {
+      "id": "m3",
+      "sender": "worker",
+      "to": ["reviewer"],
+      "repliesTo": ["m2", "m1"],
+      "receivedAt": 30,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Done"
+    },
+    {
+      "id": "m4",
+      "sender": "worker",
+      "to": ["reviewer"],
+      "repliesTo": ["m1", "m2"],
+      "receivedAt": 40,
+      "taskId": "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB",
+      "declaration": "Done"
+    }
+  ],
+  "expected": {
+    "tasks": {
+      "T-01JQ3V6KZ8J2NP4Q5X9C7H1MAB": {
+        "status": "requestPending",
+        "requests": [
+          {
+            "openedBy": "m1",
+            "requester": "worker",
+            "assignee": "reviewer",
+            "status": "requestPending",
+            "changedBy": []
+          }
+        ]
+      }
+    },
+    "outcomes": {
+      "m1": ["opened"],
+      "m3": ["waiting_for_request"],
+      "m4": ["waiting_for_request"]
+    }
+  }
+}
