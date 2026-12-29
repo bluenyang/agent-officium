@@ -4,7 +4,6 @@ The toolkit does not execute behavior, so DeriveHistories and EvaluateMail from
 docs/sysml/messages.sysml are implemented here. Review both when changing either.
 """
 
-import heapq
 import itertools
 import json
 from pathlib import Path
@@ -60,8 +59,8 @@ def merge_copies(collected):
     return merged
 
 
-def first_cycle(waiting):
-    """Return the mail in circular references that waits only for mail in the same circle."""
+def first_cycle(waiting, key):
+    """Return one circle of references that waits for no mail outside it, in server time order."""
 
     def reach(start):
         reached, queue = set(), [start]
@@ -72,28 +71,27 @@ def first_cycle(waiting):
         return reached
 
     reachable = {id: reach(id) for id in waiting}
-    return [id for id in waiting if all(id in reachable[other] for other in reachable[id])]
+    closed = [id for id in waiting if all(id in reachable[other] for other in reachable[id])]
+    return sorted(reachable[min(closed, key=key)], key=key)
 
 
 def order_mail(mails):
     """Place replies after the mail they refer to, then use server time and ID."""
+
+    def key(id):
+        return mails[id]["receivedAt"], id
+
     waiting = {id: {ref for ref in mail.get("repliesTo", []) if ref in mails and ref != id} for id, mail in mails.items()}
-    ready = [(mails[id]["receivedAt"], id) for id, refs in waiting.items() if not refs]
-    heapq.heapify(ready)
     ordered = []
     while waiting:
-        if not ready:  # Forged circular references fall back to server time.
-            ready = [min((mails[id]["receivedAt"], id) for id in first_cycle(waiting))]
-        _, current = heapq.heappop(ready)
-        if current not in waiting:
-            continue
-        del waiting[current]
-        ordered.append(mails[current])
-        for id, refs in waiting.items():
-            if current in refs:
-                refs.remove(current)
-                if not refs:
-                    heapq.heappush(ready, (mails[id]["receivedAt"], id))
+        ready = [id for id, references in waiting.items() if not references]
+        # Forged circular references fall back to server time.
+        batch = [min(ready, key=key)] if ready else first_cycle(waiting, key)
+        for id in batch:
+            del waiting[id]
+            ordered.append(mails[id])
+        for references in waiting.values():
+            references.difference_update(batch)
     return ordered
 
 
@@ -157,12 +155,14 @@ def match_reply(mail, requests, mails):
     if not mail.get("repliesTo"):
         own = [r for r in requests if r["requester"] == sender and r["assignee"] in recipients]
         return [r for r in reported if r["status"] != DONE], own
-    nearest = find_nearest(mail, reported, mails)
-    if nearest is MISSING:
-        return [], []
-    if nearest:
-        return nearest, []
-    nearest = find_nearest(mail, [r for r in requests if sender in (r["requester"], r["assignee"])], mails)
+    delegated = [r for r in requests if r["requester"] == sender and r["assignee"] in recipients]
+    involved = [r for r in requests if sender in (r["requester"], r["assignee"])]
+    for candidates in (reported, delegated, involved):
+        nearest = find_nearest(mail, candidates, mails)
+        if nearest is MISSING:
+            return [], []
+        if nearest:
+            break
     return [r for r in nearest if r["assignee"] == sender], [r for r in nearest if r["requester"] == sender]
 
 
@@ -202,11 +202,11 @@ def evaluate(collected, agents, lifecycle):
     accepted = []
     for mail in collected:
         if mail.get("deliveryNotice"):
-            outcomes[mail["id"]] = ["notice"]
+            outcomes[mail["id"]] = ["notice"]  # Takes precedence over a rejected copy.
         elif mail["sender"] in agents and mail.get("authenticated", True):
             accepted.append(mail)
         else:
-            outcomes[mail["id"]] = ["rejected"]
+            outcomes.setdefault(mail["id"], ["rejected"])
     mails = merge_copies(accepted)
     tasks = {}
     for mail in order_mail(mails):
