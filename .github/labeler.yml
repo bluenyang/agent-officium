@@ -20,3 +20,6 @@ docker:
 tests:
   - changed-files:
       - any-glob-to-any-file: ["test/**", "**/*_test.go", "**/*.{spec,test}.{ts,js,mjs}"]
+model:
+  - changed-files:
+      - any-glob-to-any-file: ["docs/sysml/**", "test/model/**", "test/fixtures/model/**"]
