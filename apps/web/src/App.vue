@@ -46,28 +46,29 @@ onMounted(loadBuild);
 </script>
 
 <template>
-  <main class="grid min-h-dvh place-items-center px-5 py-12">
-    <section class="build-sheet" aria-labelledby="product">
-      <header class="flex items-center gap-4">
-        <span class="envelope" aria-hidden="true"></span>
-        <h1 id="product">Agent Officium</h1>
-      </header>
+  <main class="grid min-h-dvh place-items-center px-(--space-block) py-(--space-page)">
+    <section class="ao-panel build-sheet" aria-labelledby="product">
+      <h1 id="product" class="ao-brand type-wordmark" lang="en">
+        <span class="ao-mark" aria-hidden="true"></span>Agent Officium
+      </h1>
       <div role="status" aria-atomic="true">
-        <p v-if="build.status === 'error'" class="error">Could not load the server build.</p>
+        <p v-if="build.status === 'error'" class="ao-error build-error">
+          Could not load the server build.
+        </p>
         <template v-else>
           <p v-if="build.status === 'loading'" class="sr-only">Checking the server build…</p>
           <dl :aria-hidden="build.status === 'loading'">
             <div>
-              <dt>Server version</dt>
+              <dt class="type-label">Server version</dt>
               <dd>
-                <code v-if="build.status === 'ready'">{{ build.version }}</code>
+                <code v-if="build.status === 'ready'" class="type-id">{{ build.version }}</code>
                 <span v-else class="placeholder"></span>
               </dd>
             </div>
             <div>
-              <dt>Commit</dt>
+              <dt class="type-label">Commit</dt>
               <dd>
-                <code v-if="build.status === 'ready'">{{ build.commit }}</code>
+                <code v-if="build.status === 'ready'" class="type-id">{{ build.commit }}</code>
                 <span v-else class="placeholder"></span>
               </dd>
             </div>
@@ -76,7 +77,8 @@ onMounted(loadBuild);
       </div>
       <UButton
         v-if="build.status === 'error' || retrying"
-        class="retry"
+        class="bg-primary px-(--space-block) text-label text-on-primary hover:bg-primary-hover active:bg-primary-hover"
+        data-kind="primary"
         type="button"
         :aria-disabled="retrying"
         @click="retry"
