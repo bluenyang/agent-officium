@@ -36,6 +36,12 @@ base=$(git rev-parse HEAD)
 git init -q --bare "$tmp/remote"
 git push -q "$tmp/remote" HEAD:refs/heads/clean
 
+# Files that the formatter and linter ignore can be committed on their own.
+mkdir -p apps/web/dist
+echo 'export const n=1' > apps/web/dist/vendored.js
+git add -f apps/web/dist/vendored.js
+git commit -qm "test: accept ignored files"
+
 # Model checks read the index and run only when a model is staged.
 model=docs/sysml/states.sysml
 cp "$model" "$tmp/model"
