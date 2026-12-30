@@ -8,9 +8,13 @@ Run `bash script/bootstrap.sh` once per clone. Lefthook checks staged files, com
 
 - `pnpm check` checks formatting, lint, Vue types and SysML models.
 - `pnpm test` runs web, Go, release, model and integration tests.
-- `pnpm exec playwright install chromium` installs the browser for `pnpm test:e2e`. Run this test separately from commits.
+- `pnpm exec playwright install chromium` installs the browser for `pnpm test:e2e`. Run this test separately from commits. It starts its own servers, so stop `pnpm dev` first.
 - `go -C apps/server test -race ./...` runs the race detector with a C compiler.
 - `.loctx/bin/actionlint` validates workflows. Run `../../.loctx/bin/govulncheck ./...` from `apps/server` for dependency checks.
+
+## Screen changes
+
+Screens read data through `apps/web/src/workspace/data/source.ts` only. Keep visible text in `messages.ts` and render mail as text, never as HTML. Style inputs, buttons and dialogs through `AppInput`, `AppButton` and `AppDialog`, because Nuxt UI variants override shared classes. Open [every screen and state](docs/design/screens.md#open-the-screens) in both themes, and add new screens to `test/e2e/accessibility.spec.ts`.
 
 ## Model changes
 
