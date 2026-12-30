@@ -39,3 +39,14 @@ test("a full Git SHA fits on a small screen", async ({ page }) => {
   await expect(value).toHaveText(commit);
   expect(await value.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
 });
+
+test("Nuxt UI controls keep the design system styles", async ({ page }) => {
+  await page.route("**/api/version", (route) => route.fulfill({ status: 503 }));
+  await page.goto("/");
+  const retry = page.getByRole("button", { name: "Try again" });
+  await expect(retry).toHaveCSS("border-radius", "8px");
+  await expect(retry).toHaveCSS("font-weight", "700");
+  await expect(retry).toHaveCSS("font-size", "14px");
+  await expect(retry).toHaveCSS("background-color", "rgb(39, 77, 204)");
+  expect((await retry.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+});

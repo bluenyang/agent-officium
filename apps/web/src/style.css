@@ -1,98 +1,43 @@
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: Cobalt (deal 3/3, seed agent-officium-compact-mail-8b48·5e3a5d4c·2026-12-25·r0)
- * nav: single view · signature: folded mail build sheet · states: loading, missing or invalid data, request failure, full
- * axes: light/grotesk-sans/cool · posture: restrained · contrast: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P4 H5 E4 S4 R5 V4 · weakest: S, paired the server metadata with the folded envelope mark. */
 @import "tailwindcss";
 @import "@nuxt/ui";
+@import "./design/agent-officium/styles/index.css";
 
-:root {
-  --paper: #f3f6fa;
-  --sheet: #fff;
-  --ink: #142032;
-  --muted: #4d6078;
-  --rule: #d7e0eb;
-  --accent: #1754d4;
-  --accent-strong: #103d9e;
-  --critical: #a42524;
-  --font-sans: system-ui, sans-serif;
-  --font-mono: ui-monospace, monospace;
-}
-
-html,
-body {
-  overflow-x: clip;
-  background: var(--paper);
-  color: var(--ink);
-}
-
+/* Layout of the build page. Colors, type and controls come from the design system. */
 .build-sheet {
   width: min(100%, 41rem);
-  min-width: 0;
-  padding: 2rem;
-  background: var(--sheet);
-  border: 1px solid var(--rule);
-  border-top: 4px solid var(--accent);
 }
 
-h1 {
-  min-width: 0;
-  overflow-wrap: break-word;
-  text-wrap: balance;
-  font-size: 1.75rem;
-  line-height: 1.2;
-  letter-spacing: -0.03em;
-  font-weight: 650;
+.build-sheet dl {
+  margin-top: var(--space-page);
 }
 
-.envelope {
-  flex: none;
-  width: 2.25rem;
-  height: 1.625rem;
-  background: var(--accent);
-  border-radius: 3px;
-  overflow: clip;
-}
-
-.envelope::before {
-  content: "";
-  display: block;
-  border: 2px solid var(--sheet);
-  width: 80%;
-  aspect-ratio: 1;
-  margin: -37% auto 0;
-  transform: rotate(45deg) skew(-8deg, -8deg);
-}
-
-dl {
-  margin-top: 2rem;
-}
-
-dl > div {
+.build-sheet dl > div {
   display: grid;
   grid-template-columns: 8rem minmax(0, 1fr);
-  gap: 0.5rem;
+  gap: var(--space-inline);
   align-items: baseline;
-  padding-block: 1rem;
-  border-top: 1px solid var(--rule);
+  padding-block: var(--space-block);
+  border-top: var(--divider-edge);
 }
 
-dl > div:last-child {
+.build-sheet dl > div:last-child {
   padding-bottom: 0;
 }
 
-dt {
-  font-weight: 500;
+.build-sheet dt {
   color: var(--muted);
 }
 
-dd {
-  overflow-wrap: anywhere;
+.build-sheet dd {
   text-align: end;
 }
 
-code {
-  font-size: 0.9375rem;
+.build-sheet code {
   user-select: all;
+}
+
+.build-error {
+  margin-block: var(--space-page) var(--space-block);
 }
 
 .placeholder {
@@ -100,49 +45,16 @@ code {
   vertical-align: middle;
   width: 50%;
   height: 1em;
-  background: var(--rule);
+  background: var(--border);
 }
 
-.error {
-  margin-block: 2rem 1rem;
-  color: var(--critical);
-}
-
-.retry {
-  background: var(--accent);
-  color: var(--sheet);
-  padding-inline: 1.25rem;
-  min-height: 2.75rem;
-  cursor: pointer;
-  transition: background-color 150ms ease-out;
-}
-
-.retry:hover {
-  background: var(--accent-strong);
-}
-
-.retry:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-}
-
-@media (max-width: 40rem) {
-  .build-sheet {
-    padding: 1.5rem;
-  }
-
-  dl > div {
+@media (max-width: 640px) {
+  .build-sheet dl > div {
     grid-template-columns: minmax(0, 1fr);
-    gap: 0.25rem;
+    gap: var(--space-mark);
   }
 
-  dd {
+  .build-sheet dd {
     text-align: start;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .retry {
-    transition: none;
   }
 }
