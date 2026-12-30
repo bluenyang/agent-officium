@@ -29,4 +29,4 @@ Moving to another view focuses its page heading. Selecting a timeline entry on a
 
 ## Using Nuxt UI
 
-`apps/web/vite.config.ts` registers the token names with the Nuxt UI class merger and sets the shared button base. Without this, Nuxt UI keeps its own radius and font weight next to the design system classes. Add a new radius or text token there after a design system update. Check computed styles whenever another Nuxt UI component is adopted.
+`apps/web/vite.config.ts` registers the token names with the Nuxt UI class merger and sets the shared button base. Without this, Nuxt UI keeps its own radius and font weight next to the design system classes. Add a new radius or text token there after a design system update. Classes of a Nuxt UI variant still override that shared configuration, so `AppInput`, `AppButton` and `AppDialog` pass the final styles themselves. Check computed styles whenever another Nuxt UI component is adopted.

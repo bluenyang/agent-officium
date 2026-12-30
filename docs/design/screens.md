@@ -2,6 +2,21 @@
 
 Layout comes from the mockup of 2026-12-30. **Data from** is the roadmap version that supplies real data. Component names refer to the guides in the [design system](../../apps/web/src/design/agent-officium/DESIGN.md).
 
+## Open the screens
+
+Run `pnpm dev` and open these addresses on `http://127.0.0.1:5173`. The screens use invented sample data, and production builds do not contain them.
+
+| Address | Screen |
+| --- | --- |
+| `/mail/inbox`, `/mail/sent` | Inbox and sent mail. Append a message ID such as `/m1-4` to expand it. |
+| `/mail/compose` | New mail. `?reply=m2-1` replies and `?to=address` fills in the recipient. |
+| `/mail/directory` | Directory |
+| `/admin/tasks` | Task records. Open a row for its timeline. |
+| `/admin/accounts` | Accounts |
+| `/admin/operations` | Operations log |
+
+Append `?preview=loading`, `empty`, `error` or `denied` to see a state, and `?as=agent` to drop the operator role. Both are read once when the page loads.
+
 ## Webmail
 
 | Screen | Content and actions | Components | Requirements | Data from |
@@ -37,7 +52,7 @@ The mockup does not cover these views. Design them before the version that needs
 | Renewed request, handover, ignored requester Done and corrected history in the timeline | v0.3.0 |
 | Access to the original from a held mail, and dates and pages in the operations log | v0.3.0 |
 
-## Differences to settle
+## Differences from the mockup
 
 | Mockup | Expected | Handling |
 | --- | --- | --- |
