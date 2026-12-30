@@ -13,7 +13,7 @@ const draft = (changes: Partial<DraftForm> = {}): DraftForm => ({
 });
 
 it("splits addresses and drops duplicates", () => {
-  expect(parseAddresses(" a@example.com, b@example.com;\na@example.com ,")).toEqual([
+  expect(parseAddresses(" a@example.com, b@example.com;\nA@Example.com ,")).toEqual([
     "a@example.com",
     "b@example.com",
   ]);
@@ -28,6 +28,9 @@ it("accepts a complete request and a complete reply", () => {
 it.each([
   [{ to: "" }, { to: "required" }],
   [{ to: "worker" }, { to: "address" }],
+  [{ to: ".worker@example.com" }, { to: "address" }],
+  [{ to: "a..b@example.com" }, { to: "address" }],
+  [{ to: "a:b@example.com" }, { to: "address" }],
   [{ to: "worker@host..com" }, { to: "address" }],
   [{ to: "worker@-bad.com" }, { to: "address" }],
   [{ to: `${"a".repeat(65)}@example.com` }, { to: "address" }],
@@ -53,13 +56,19 @@ it.each([
   ["Text\n (Status: Done)", "declarationPosition"],
   ["Text\n(Status:Done)", "declarationMissing"],
   ["Text\n-- \n(Status: Done)", "signature"],
-  ["Text\n-----Original Message-----\n(Status: Done)", "signature"],
+  ["Text\n-----Original Message----- \n(Status: Done)", "signature"],
+  ["Text\n---------- Forwarded message ---------\n(Status: Done)", "signature"],
   ["Text\n(Status: Done)\n-- \nworker", "signature"],
   ["(Status: Done)\nMore text", "declarationPosition"],
   ["(Status: Accepted)\nText\n(Status: Done)", "declarationPosition"],
   ["(Status: Done)", "bodyOnlyDeclaration"],
 ])("rejects the reply %j", (body, problem) => {
   expect(checkDraft(draft({ body }), true)).toEqual({ body: problem });
+});
+
+it("accepts rules and tables made of dashes", () => {
+  const body = "Text\n-----\n| a | b |\n--- | ---\n(Status: Done)";
+  expect(checkDraft(draft({ body }), true)).toEqual({});
 });
 
 it("does not require a Task ID or declaration for general mail", () => {

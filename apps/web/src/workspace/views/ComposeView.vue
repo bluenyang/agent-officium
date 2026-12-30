@@ -72,6 +72,9 @@ watch(start, (value) => {
   } satisfies DraftForm);
   files.value = [];
   errors.value = {};
+  // Nothing that was confirmed for another draft applies to this one.
+  reviewing.value = false;
+  submission.value = undefined;
   initial = snapshot();
 });
 
@@ -170,9 +173,15 @@ function answer(leave: boolean) {
   leaving.value = false;
   if (!leave || !target) return;
   discarded = true;
-  void router.replace(target.fullPath).finally(() => {
+  const stop = router.afterEach(() => {
     discarded = false;
+    stop();
   });
+  // Repeat the original step, so that Back does not leave a second entry behind.
+  const { back, forward } = window.history.state ?? {};
+  if (back === target.fullPath) router.back();
+  else if (forward === target.fullPath) router.forward();
+  else void router.push(target.fullPath);
 }
 onBeforeRouteLeave(guard);
 onBeforeRouteUpdate((to, from) => {

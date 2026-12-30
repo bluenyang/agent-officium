@@ -31,7 +31,7 @@ test("filters combine and stay in the address, search text does not", async ({ p
   // The search narrows the active filters instead of replacing them.
   await page.getByRole("checkbox", { name: "안 읽음만" }).press("Space");
   await expect(rows(page)).toHaveCount(2);
-  await page.getByRole("searchbox").fill("템플릿");
+  await page.getByRole("searchbox").fill("writer@example.com");
   await expect(rows(page)).toHaveCount(1);
   await expect(page).toHaveURL(/status=Done$/);
 
@@ -195,6 +195,8 @@ test("a reply is not sent until its last line declares a status", async ({ page 
     await expect(text).toBeFocused();
   }
   await text.fill("");
+  await page.getByRole("link", { name: "받은편지함" }).focus();
+  await tabTo(page, "본문 (필수)", "textbox");
   await page.keyboard.type("I will.\n\n(Status: Accepted)");
   await tabTo(page, "보내기", "button");
   await page.keyboard.press("Enter");
@@ -242,6 +244,8 @@ test("using Back repeatedly keeps the draft and the history intact", async ({ pa
   await expect(page).toHaveURL(/\/mail\/directory$/);
   await expect(page.locator("h1")).toHaveText("주소록");
   await expect(page.locator("h1")).toBeFocused();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/mail\/inbox$/);
 });
 
 test("the skip link does not count as leaving", async ({ page }) => {
