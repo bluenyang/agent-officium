@@ -8,18 +8,31 @@ const serverOrigin = process.env.SERVER_ORIGIN ?? "http://127.0.0.1:8080";
 // conflicting Nuxt UI classes and mistakes text sizes such as text-label for colors.
 const designTokens = {
   radius: ["badge", "control", "panel", "round"],
-  text: ["page", "section", "subject", "body", "label", "row", "meta", "id"],
+  text: ["page", "section", "subject", "body", "label", "row", "meta", "id", "wordmark"],
 };
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
+  // `import.meta.env.DEV` follows NODE_ENV, so a build could still turn it on.
+  define: { __WORKSPACE__: JSON.stringify(command === "serve") },
   plugins: [
     vue(),
     ui({
       router: false,
       colorMode: false,
+      // Bundle the icons in use. Nothing is requested from an icon service.
+      icon: { clientBundle: { scan: command === "serve" } },
       ui: {
+        // Variants outrank these slots. Inputs and dialogs are styled in workspace/components.
         tv: { twMergeConfig: { extend: { theme: designTokens } } },
         button: { slots: { base: "ao-btn min-h-target rounded-control font-bold" } },
+        formField: {
+          slots: {
+            label: "text-label font-bold text-foreground",
+            container: "mt-(--space-inline)",
+            help: "mt-(--space-mark) text-meta text-muted",
+            error: "mt-(--space-mark) text-row text-error",
+          },
+        },
       },
     }),
   ],
@@ -33,4 +46,4 @@ export default defineConfig({
       "/readyz": serverOrigin,
     },
   },
-});
+}));

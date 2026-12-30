@@ -54,7 +54,7 @@ it("recovers from a network failure on retry", async () => {
 });
 
 it("keeps the retry button focused when a retry fails", async () => {
-  let failRetry = (_: Error) => {};
+  let failRetry: (error: Error) => void = () => {};
   const fetch = vi
     .fn()
     .mockRejectedValueOnce(new TypeError("Offline"))
