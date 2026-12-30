@@ -26,8 +26,8 @@ if [[ ${1:-} == --staged ]]; then
     esac
   done < <(git diff --cached --name-only --no-renames -z)
   cd "$snapshot"
-  if (( ${#web[@]} )); then oxlint "${web[@]}"; fi
-  if (( ${#format[@]} )); then oxfmt --check "${format[@]}"; fi
+  if (( ${#web[@]} )); then oxlint --no-error-on-unmatched-pattern "${web[@]}"; fi
+  if (( ${#format[@]} )); then oxfmt --check --no-error-on-unmatched-pattern "${format[@]}"; fi
   if "$check_model"; then bash "$root/script/model.sh" "$snapshot/docs/sysml"; fi
   if ! "$check_go"; then exit 0; fi
 else
