@@ -1,0 +1,167 @@
+/* Agent Officium — generated from tokens.json by scripts/ds.mjs. Do not edit by hand. */
+
+@font-face {
+  font-family: "Outfit";
+  src: url("../fonts/outfit-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root,
+[data-theme="light"] {
+  --background: #f4f6fa;
+  --surface: #ffffff;
+  --subtle: #f0f3f8;
+  --foreground: #182237;
+  --muted: #506078;
+  --border: #dbe1eb;
+  --border-control: #748199;
+  --primary: #274dcc;
+  --primary-hover: #1938a3;
+  --on-primary: #ffffff;
+  --accent: var(--primary);
+  --brand-mark: #274dcc;
+  --sender-ink: var(--primary);
+  --sender-bg: var(--selection);
+  --selection: #e6edff;
+  --focus: #6337c4;
+  --pending: #805000;
+  --pending-bg: #fff1cf;
+  --accepted: #214ab8;
+  --accepted-bg: #e7efff;
+  --done: #465166;
+  --done-bg: #e9edf3;
+  --hold: #6b369d;
+  --hold-bg: #f5ecff;
+  --error: #ae2339;
+  --error-bg: #fff0f1;
+  --scrim: rgba(12,22,41,0.52);
+}
+
+.dark,
+[data-theme="dark"] {
+  --background: #171717;
+  --surface: #212120;
+  --subtle: #2b2b2a;
+  --foreground: #ecece9;
+  --muted: #b3b3ae;
+  --border: #393937;
+  --border-control: #828280;
+  --primary: #4167cb;
+  --primary-hover: #4e70cf;
+  --accent: #91b5f5;
+  --sender-ink: var(--muted);
+  --sender-bg: var(--subtle);
+  --selection: #2b333e;
+  --focus: #a9caff;
+  --pending: #e3bd7c;
+  --pending-bg: #3b3121;
+  --accepted: #a6bfe5;
+  --accepted-bg: #2b3747;
+  --done: #c2c2bd;
+  --done-bg: #363635;
+  --hold: #d2bad9;
+  --hold-bg: #382f3a;
+  --error: #f29d8d;
+  --error-bg: #402826;
+  --scrim: rgba(0,0,0,0.72);
+}
+
+:root {
+  --space-mark: 4px;
+  --space-inline: 8px;
+  --space-field: 12px;
+  --space-block: 16px;
+  --space-section: 24px;
+  --space-page: 32px;
+  --radius-badge: 5px;
+  --radius-control: 8px;
+  --radius-panel: 12px;
+  --radius-round: 50%;
+  --target: 44px;
+  --glyph: 18px;
+  --identity: 36px;
+  --menu: 216px;
+  --workspace: 1280px;
+  --dialog: 480px;
+  --editor: 240px;
+  --brand-compact: 30px;
+  --brand-default: 36px;
+  --brand-large: 56px;
+  --brand-specimen: 112px;
+  --brand-mobile-large: 44px;
+  --brand-mobile-type: 1.5rem;
+  --divider-edge: 1px solid var(--border);
+  --field-edge: 1px solid var(--border-control);
+  --indicator: 3px;
+  --focus-ring: 3px solid var(--focus);
+  --focus-gap: 3px;
+  --font-sans: "Segoe UI", Arial, "Malgun Gothic", "맑은 고딕", system-ui, sans-serif;
+  --font-korean: "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Noto Sans CJK KR", sans-serif;
+  --font-mono: Consolas, "Liberation Mono", "Malgun Gothic", "맑은 고딕", monospace;
+  --font-brand: "Outfit", "Segoe UI", Arial, sans-serif;
+}
+
+.type-page {
+  font-family: var(--font-sans);
+  font-size: 1.625rem;
+  line-height: 2.25rem;
+  font-weight: 700;
+}
+.type-section {
+  font-family: var(--font-sans);
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+  font-weight: 700;
+}
+.type-subject {
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 700;
+}
+.type-body {
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.625rem;
+  font-weight: 400;
+}
+.type-label {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 700;
+}
+.type-row {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+  font-weight: 400;
+}
+.type-meta {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  font-weight: 400;
+}
+.type-id {
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+  font-weight: 400;
+}
+.type-wordmark {
+  font-family: var(--font-brand);
+  font-size: 1.25rem;
+  line-height: 1.5rem;
+  font-weight: 650;
+  letter-spacing: -0.035em;
+}
+.type-wordmark-lg {
+  font-family: var(--font-brand);
+  font-size: 2rem;
+  line-height: 2.5rem;
+  font-weight: 650;
+  letter-spacing: -0.04em;
+}

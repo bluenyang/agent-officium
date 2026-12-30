@@ -1,0 +1,97 @@
+/* Agent Officium — Tailwind CSS v4 theme mapping, generated from tokens.json by scripts/ds.mjs. */
+/* Load through index.css, or import after tokens.css. Every value points at a custom property
+   of tokens.css, so utilities follow the theme. Without tokens.css these utilities have no value. */
+
+@custom-variant dark (&:is(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+  /* Colours: bg-surface, text-muted, border-border-strong, ring-ring … */
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-border-control: var(--border-control);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-on-primary: var(--on-primary);
+  --color-accent: var(--accent);
+  --color-brand-mark: var(--brand-mark);
+  --color-sender-ink: var(--sender-ink);
+  --color-sender-bg: var(--sender-bg);
+  --color-selection: var(--selection);
+  --color-focus: var(--focus);
+  --color-pending: var(--pending);
+  --color-pending-bg: var(--pending-bg);
+  --color-accepted: var(--accepted);
+  --color-accepted-bg: var(--accepted-bg);
+  --color-done: var(--done);
+  --color-done-bg: var(--done-bg);
+  --color-hold: var(--hold);
+  --color-hold-bg: var(--hold-bg);
+  --color-error: var(--error);
+  --color-error-bg: var(--error-bg);
+  --color-scrim: var(--scrim);
+
+  /* Radius: rounded-lg, rounded-2xl, rounded-full */
+  --radius-badge: var(--radius-badge);
+  --radius-control: var(--radius-control);
+  --radius-panel: var(--radius-panel);
+  --radius-round: var(--radius-round);
+
+  /* Fonts: font-sans, font-display … */
+  --font-sans: var(--font-sans);
+  --font-korean: var(--font-korean);
+  --font-mono: var(--font-mono);
+  --font-brand: var(--font-brand);
+
+  /* Type roles: text-body, text-heading-lg … (size, line height, weight, tracking) */
+  --text-page: 1.625rem;
+  --text-page--line-height: 2.25rem;
+  --text-page--font-weight: 700;
+  --text-section: 1.125rem;
+  --text-section--line-height: 1.75rem;
+  --text-section--font-weight: 700;
+  --text-subject: 1rem;
+  --text-subject--line-height: 1.5rem;
+  --text-subject--font-weight: 700;
+  --text-body: 1rem;
+  --text-body--line-height: 1.625rem;
+  --text-body--font-weight: 400;
+  --text-label: 0.875rem;
+  --text-label--line-height: 1.25rem;
+  --text-label--font-weight: 700;
+  --text-row: 0.875rem;
+  --text-row--line-height: 1.375rem;
+  --text-row--font-weight: 400;
+  --text-meta: 0.8125rem;
+  --text-meta--line-height: 1.25rem;
+  --text-meta--font-weight: 400;
+  --text-id: 0.875rem;
+  --text-id--line-height: 1.375rem;
+  --text-id--font-weight: 400;
+  --text-wordmark: 1.25rem;
+  --text-wordmark--line-height: 1.5rem;
+  --text-wordmark--font-weight: 650;
+  --text-wordmark--letter-spacing: -0.035em;
+  --text-wordmark-lg: 2rem;
+  --text-wordmark-lg--line-height: 2.5rem;
+  --text-wordmark-lg--font-weight: 650;
+  --text-wordmark-lg--letter-spacing: -0.04em;
+
+  /* Sizes: h-control-md, size-icon-lg, w-menu-md, max-w-content-xl … */
+  --spacing-target: var(--target);
+  --spacing-glyph: var(--glyph);
+  --spacing-identity: var(--identity);
+  --spacing-menu: var(--menu);
+  --spacing-workspace: var(--workspace);
+  --spacing-dialog: var(--dialog);
+  --spacing-editor: var(--editor);
+  --spacing-brand-compact: var(--brand-compact);
+  --spacing-brand-default: var(--brand-default);
+  --spacing-brand-large: var(--brand-large);
+  --spacing-brand-specimen: var(--brand-specimen);
+  --spacing-brand-mobile-large: var(--brand-mobile-large);
+  --spacing-brand-mobile-type: var(--brand-mobile-type);
+}

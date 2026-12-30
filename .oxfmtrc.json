@@ -7,6 +7,7 @@
     ".loctx/**",
     ".codex*/**",
     ".agents/**",
-    "**/*.md"
+    "**/*.md",
+    "apps/web/src/design/**"
   ]
 }
