@@ -25,24 +25,26 @@ export type DraftProblem =
   | "declarationNotPending"
   | "bodyOnlyDeclaration";
 
-export const parseAddresses = (value: string) => [
-  ...new Set(
-    value
-      .split(/[,;\n]/)
-      .map((item) => item.trim())
-      .filter(Boolean),
-  ),
-];
+/** Splits a recipient field. The same address in another letter case counts once. */
+export function parseAddresses(value: string) {
+  const items = value
+    .split(/[,;\n]/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+  const keys = items.map((item) => item.toLowerCase());
+  return items.filter((_item, index) => keys.indexOf(keys[index] ?? "") === index);
+}
+
+const atom = "[a-z0-9!#$%&'*+/=?^_`{|}~-]+";
+const label = "[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?";
+const addressPattern = new RegExp(`^(?=.{1,64}@)${atom}(\\.${atom})*@(${label}\\.)+${label}$`, "i");
 
 /** Lengths follow RFC 5321. The mail server makes the final decision. */
-export const isAddress = (value: string) =>
-  value.length <= 254 &&
-  /^[^\s@<>()",;]{1,64}@([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/i.test(
-    value,
-  );
+export const isAddress = (value: string) => value.length <= 254 && addressPattern.test(value);
 
 // Below such a mark it is unclear whether a declaration belongs to this mail.
-const boundary = /^(--\s?|-{2,}\s*(Original Message|원본 메일|원본 메시지)\s*-{2,})$/i;
+// It is a signature delimiter or a line such as "-----Original Message-----".
+const boundary = /^(--|-{2,}\s*[^\s|-][^|]*-{2,})$/;
 
 /** Reads the declaration on the last line of newly written text. Quoted lines never count. */
 export function readDeclaration(body: string) {
@@ -53,7 +55,7 @@ export function readDeclaration(body: string) {
   );
   return {
     status,
-    signed: lines.some((line) => boundary.test(line)),
+    signed: lines.some((line) => boundary.test(line.trim())),
     hasText: written.some((line) => !declarationLine.test(line.trim())),
     misplaced: written.some((line) => declarationLine.test(line.trim())),
   };

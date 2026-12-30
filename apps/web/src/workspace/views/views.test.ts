@@ -96,3 +96,17 @@ it("sends once per activation and keeps the key until the draft changes", async 
   expect(keys[1]).toBe(keys[0]);
   expect(keys[2]).not.toBe(keys[0]);
 });
+
+it("drops an open confirmation when the draft changes to another mail", async () => {
+  const page = await open(ComposeView, "/mail/compose?to=analyst@example.com", {});
+  await page.get("[name=subject]").setValue("Report");
+  await page.get("[name=body]").setValue("Please check page 3.");
+  await page.get("form").trigger("submit");
+  await flushPromises();
+  expect(document.querySelector("[role=dialog]")).not.toBeNull();
+  await page.vm.$router.push("/mail/compose?to=writer@example.com");
+  await flushPromises();
+  expect(document.querySelector("[role=dialog]")).toBeNull();
+  expect(page.get<HTMLInputElement>("[name=to]").element.value).toBe("writer@example.com");
+  expect(page.get<HTMLTextAreaElement>("[name=body]").element.value).toBe("");
+});
