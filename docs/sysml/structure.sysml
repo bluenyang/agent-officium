@@ -190,6 +190,7 @@ package OfficiumStructure {
     satisfy boundedResponses  by collaboration.officium.mcp;
     satisfy boundedResponses  by collaboration.officium.administration;
     satisfy taskIdGeneration  by collaboration.officium.mcp;
+    satisfy taskIdGeneration  by collaboration.officium.webmail;
     satisfy submissionResult  by collaboration.officium.sender;
     satisfy collaborationGuide  by collaboration.officium.mcp;
     satisfy visibleReason  by collaboration.officium.administration;

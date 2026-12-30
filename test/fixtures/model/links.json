@@ -40,7 +40,7 @@
   "PRO-04": ["interpreter", "tracker", "AT-06", "MV-06"],
   "PRO-05": ["interpreter", "MV-06"],
   "PRO-06": ["tracker", "MV-06"],
-  "PRO-07": ["mcp", "MV-02"],
+  "PRO-07": ["mcp", "webmail", "MV-02"],
   "PRO-08": ["agents", "AT-12"],
   "TSK-01": ["tracker", "AT-04"],
   "TSK-02": ["tracker", "MV-07"],
