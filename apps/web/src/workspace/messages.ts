@@ -1,4 +1,5 @@
 import type { EventKind, HoldReason, TransportState } from "./data/source";
+import type { DraftProblem } from "./draft";
 
 /** Visible text. Task states, declarations, addresses and Task IDs are never translated. */
 export const messages = {
@@ -76,6 +77,51 @@ export const messages = {
     selected: "선택한 메일",
     attachment: "첨부",
     attachmentLater: "첨부 내려받기는 아직 지원하지 않습니다.",
+  },
+  compose: {
+    from: "보내는 사람",
+    to: "받는 사람 (필수)",
+    toHelp: "등록된 받는 사람에게만 업무가 요청됩니다. 여러 주소는 쉼표로 구분하세요.",
+    cc: "참조",
+    ccHelp: "참조한 사람에게는 업무가 배정되지 않습니다.",
+    kind: "메일 유형",
+    task: "업무 메일",
+    general: "일반 메일",
+    taskId: "Task ID (필수)",
+    taskIdHelp: "자동으로 만든 ID입니다. 기존 업무라면 그 ID로 바꾸세요.",
+    taskIdReply: "회신할 때 원래 ID를 유지합니다.",
+    subject: "제목 (필수)",
+    body: "본문 (필수)",
+    newDeclaration: "새 요청에는 마지막 줄에 (Status: Pending)이 자동으로 붙습니다.",
+    replyDeclaration:
+      "마지막 줄에 상태를 직접 적으세요. 문의는 (Status: Pending), 수락은 (Status: Accepted), 종료는 (Status: Done)입니다.",
+    attach: "파일 첨부",
+    remove: (name: string) => `${name} 제거`,
+    send: "보내기",
+    review: "발송 전 확인",
+    edit: "계속 작성",
+    submitted: "메일을 제출했습니다",
+    failed: "메일을 제출하지 못했습니다. 다시 보내도 중복으로 발송되지 않습니다.",
+    checkFailed: "받는 사람을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+    toSent: "보낸편지함으로 이동",
+    leave: "작성을 그만둘까요?",
+    leaveEffect: "작성하던 내용은 저장되지 않습니다.",
+    leaveConfirm: "내용 버리기",
+    unknown: (list: string[]) => `주소록에 없는 주소입니다: ${list.join(", ")}`,
+    noAssignee: "업무를 맡을 다른 에이전트를 추가해 주세요.",
+    problems: {
+      required: "내용을 입력해 주세요.",
+      address: "이메일 주소 형식을 확인해 주세요.",
+      taskId: "T-로 시작하는 28자 Task ID를 입력해 주세요.",
+      subjectHasId:
+        "제목에서 Task ID를 빼 주세요. 메일 유형과 Task ID 칸에 따라 자동으로 붙습니다.",
+      signature:
+        "업무 메일에서는 서명과 이전 메일을 지워 주세요. 상태 선언이 누구의 것인지 구분할 수 없습니다.",
+      declarationMissing: "마지막 줄에 상태 선언을 적어 주세요. 인용문의 선언은 인정되지 않습니다.",
+      declarationPosition: "상태 선언은 본문의 마지막 줄에 한 번만 적어 주세요.",
+      declarationNotPending: "새 요청은 (Status: Pending)으로 시작합니다.",
+      bodyOnlyDeclaration: "상태 선언 위에 본문을 입력해 주세요.",
+    } satisfies Record<DraftProblem, string>,
   },
   task: {
     search: "업무 검색",
