@@ -5,6 +5,7 @@
     "**/node_modules/**",
     "apps/web/*.d.ts",
     ".loctx/**",
-    ".codex*/**"
+    ".codex*/**",
+    "apps/web/src/design/**"
   ]
 }
