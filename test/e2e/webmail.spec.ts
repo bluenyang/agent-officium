@@ -226,6 +226,8 @@ test("leaving unsent text asks first", async ({ page }) => {
 
 test("using Back repeatedly keeps the draft and the history intact", async ({ page }) => {
   await page.goto("/mail/inbox");
+  // A link used before the first screen has loaded replaces that entry instead of adding one.
+  await expect(page.locator("h1")).toHaveText("받은편지함");
   await page.getByRole("link", { name: "주소록" }).click();
   await expect(page.locator("h1")).toHaveText("주소록");
   await page.locator("main").getByRole("link", { name: "메일 작성" }).first().click();
